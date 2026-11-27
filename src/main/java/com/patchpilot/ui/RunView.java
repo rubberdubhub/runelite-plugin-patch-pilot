@@ -96,7 +96,16 @@ class RunView extends JPanel
 		else
 		{
 			RunStop stop = run.getStops().get(step);
-			row = done ? tab.stopRow(stop, tickIfDone(true)) : tab.stopRowWithStatus(stop);
+			PatchLocation patch = stop.patch();
+			boolean waiting = patch != null && guide.isWaiting(patch.getKey());
+			if (waiting)
+			{
+				row = tab.stopRowWithStatus(stop, mark(KitIcons.clock(Kit.OUTLINE_HOVER)));
+			}
+			else
+			{
+				row = done ? tab.stopRow(stop, tickIfDone(true)) : tab.stopRowWithStatus(stop);
+			}
 		}
 		row.pinActions();
 		row.onClick(() -> guide.goTo(step));
@@ -109,9 +118,14 @@ class RunView extends JPanel
 
 	private static JComponent tickIfDone(boolean done)
 	{
-		JLabel tick = new JLabel(done ? KitIcons.tick(Kit.GOOD) : null);
-		tick.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 4, 0, 4));
-		return tick;
+		return mark(done ? KitIcons.tick(Kit.GOOD) : null);
+	}
+
+	private static JComponent mark(@Nullable Icon icon)
+	{
+		JLabel mark = new JLabel(icon);
+		mark.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 4, 0, 4));
+		return mark;
 	}
 
 	private JComponent currentCard(int step, int first, int stopCount)
@@ -176,7 +190,7 @@ class RunView extends JPanel
 	private void addPatchChecklist(JPanel card, PatchLocation patch, @Nullable PatchStatus status)
 	{
 		Set<Task> done = guide.done(patch.getKey());
-		if (StopTasks.notReady(status, done))
+		if (guide.isWaiting(patch.getKey()))
 		{
 			JLabel note = Kit.note("Not ready yet");
 			note.setForeground(Kit.WARN);

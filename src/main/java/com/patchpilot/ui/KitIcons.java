@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import javax.swing.ImageIcon;
 
@@ -68,6 +69,19 @@ final class KitIcons
 	static ImageIcon tick(Color color)
 	{
 		return draw(color, g -> g.drawPolyline(new int[]{1, 4, SIZE - 2}, new int[]{MID, SIZE - 3, 2}, 3));
+	}
+
+	static ImageIcon clock(Color color)
+	{
+		return draw(color, g ->
+		{
+			g.draw(new Ellipse2D.Float(0.5f, 0.5f, SIZE - 2, SIZE - 2));
+			Path2D.Float hands = new Path2D.Float();
+			hands.moveTo(MID, MID - 2.5f);
+			hands.lineTo(MID, MID);
+			hands.lineTo(MID + 2, MID);
+			g.draw(hands);
+		});
 	}
 
 	static ImageIcon box(Color color)

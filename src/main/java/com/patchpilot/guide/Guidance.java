@@ -175,9 +175,9 @@ public class Guidance
 		PatchStatus status = statuses.status(patch);
 		Set<Task> done = current.done(patch.getKey());
 		List<StopTasks.Line> lines = StopTasks.lines(patch, current.crops(), status.getReading(), done);
-		gardenerTask = StopTasks.gardenerNext(patch.getType(), lines);
-		neededItems = StopTasks.notReady(status, done) ? Collections.emptySet()
-			: StopTasks.itemsNext(patch.getType(), current.crops(), lines);
+		boolean waiting = current.isWaiting(patch.getKey());
+		gardenerTask = waiting ? null : StopTasks.gardenerNext(patch.getType(), lines);
+		neededItems = waiting ? Collections.emptySet() : StopTasks.itemsNext(patch.getType(), current.crops(), lines);
 	}
 
 	private void showOnMap(@Nullable Target target)

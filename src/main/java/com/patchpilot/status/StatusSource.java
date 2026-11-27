@@ -7,6 +7,10 @@ public interface StatusSource
 {
 	PatchStatus status(PatchLocation patch);
 
+	boolean isComposted(PatchLocation patch);
+
+	boolean isProtected(PatchLocation patch);
+
 	boolean hasCharacter();
 
 	@Nullable

@@ -3,6 +3,7 @@ package com.patchpilot.guide;
 import com.patchpilot.data.Bank;
 import com.patchpilot.data.Crop;
 import com.patchpilot.data.CropCatalog;
+import com.patchpilot.data.PatchCatalog;
 import com.patchpilot.data.PatchLocation;
 import com.patchpilot.plan.LoadoutCheck;
 import com.patchpilot.plan.LoadoutPlanner;
@@ -14,6 +15,9 @@ import com.patchpilot.setup.RunProfile;
 import com.patchpilot.setup.RunProgress;
 import com.patchpilot.setup.RunStop;
 import com.patchpilot.setup.SavedRuns;
+import com.patchpilot.status.PatchStatus;
+import com.patchpilot.status.Plant;
+import com.patchpilot.status.StatusSource;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,12 +31,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
+import lombok.Value;
 import net.runelite.api.gameval.ItemID;
 
 public class RunGuide
 {
 	private final Supplier<SavedRuns> loadRuns;
 	private final Supplier<CropSetup> loadCrops;
+	private final StatusSource statuses;
 	private final Consumer<RunProgress> saveProgress;
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -46,10 +52,12 @@ public class RunGuide
 	private volatile boolean bankOpen;
 	private boolean bankVisited;
 
-	public RunGuide(Supplier<SavedRuns> loadRuns, Supplier<CropSetup> loadCrops, Consumer<RunProgress> saveProgress)
+	public RunGuide(Supplier<SavedRuns> loadRuns, Supplier<CropSetup> loadCrops, StatusSource statuses,
+		Consumer<RunProgress> saveProgress)
 	{
 		this.loadRuns = loadRuns;
 		this.loadCrops = loadCrops;
+		this.statuses = statuses;
 		this.saveProgress = saveProgress;
 	}
 
@@ -84,8 +92,9 @@ public class RunGuide
 		{
 			return;
 		}
+		CropSetup setup = loadCrops.get();
 		int step = now.getStop() + 1;
-		while (step < current.getStops().size() && isStopDone(current, step, now))
+		while (step < current.getStops().size() && isSkipped(current, step, now, setup))
 		{
 			step++;
 		}
@@ -157,7 +166,7 @@ public class RunGuide
 			return;
 		}
 		set(updated, true);
-		if (isStopDone(current, updated.getStop(), updated))
+		if (isStopDone(current, updated.getStop(), updated, loadCrops.get()))
 		{
 			next();
 		}
@@ -255,7 +264,15 @@ public class RunGuide
 	public Set<Task> done(String patchKey)
 	{
 		RunProgress now = progress;
-		return now == null ? EnumSet.noneOf(Task.class) : done(now, patchKey);
+		PatchLocation patch = PatchCatalog.find(patchKey);
+		return now == null || patch == null ? EnumSet.noneOf(Task.class) : known(now, patch, loadCrops.get()).getDone();
+	}
+
+	public boolean isWaiting(String patchKey)
+	{
+		RunProgress now = progress;
+		PatchLocation patch = PatchCatalog.find(patchKey);
+		return now != null && patch != null && known(now, patch, loadCrops.get()).isWaiting();
 	}
 
 	public boolean isStepDone(int step)
@@ -270,18 +287,20 @@ public class RunGuide
 		{
 			return true;
 		}
-		return step >= 0 && isStopDone(current, step, now);
+		return step >= 0 && isStopDone(current, step, now, loadCrops.get());
 	}
 
 	@Nullable
 	public Leg loadoutFor(int step)
 	{
 		RunProfile current = run;
-		if (current == null)
+		RunProgress now = progress;
+		if (current == null || now == null)
 		{
 			return null;
 		}
-		for (Leg leg : LoadoutPlanner.plan(current, loadCrops.get()))
+		CropSetup setup = loadCrops.get();
+		for (Leg leg : LoadoutPlanner.plan(current, setup, patch -> visit(now, patch, setup)))
 		{
 			if (leg.getStopIndex() == step && !leg.getPatches().isEmpty())
 			{
@@ -312,19 +331,87 @@ public class RunGuide
 			return;
 		}
 		Leg leg = loadoutFor(step);
-		if (leg == null ? bank : LoadoutCheck.missing(leg.getLoadout(), heldForLoadout()).isEmpty())
+		if (leg == null || LoadoutCheck.missing(leg.getLoadout(), heldForLoadout()).isEmpty())
 		{
 			next();
 		}
 	}
 
-	private boolean isStopDone(RunProfile someRun, int step, RunProgress someProgress)
+	private boolean isSkipped(RunProfile someRun, int step, RunProgress someProgress, CropSetup setup)
 	{
-		PatchLocation patch = someRun.getStops().get(step).patch();
-		return patch != null && StopTasks.isDone(patch, loadCrops.get(), done(someProgress, patch.getKey()));
+		List<RunStop> stops = someRun.getStops();
+		if (!stops.get(step).isBank())
+		{
+			return isStopDone(someRun, step, someProgress, setup);
+		}
+		boolean patches = false;
+		for (int i = step + 1; i < stops.size() && !stops.get(i).isBank(); i++)
+		{
+			if (stops.get(i).patch() != null)
+			{
+				if (!isStopDone(someRun, i, someProgress, setup))
+				{
+					return false;
+				}
+				patches = true;
+			}
+		}
+		return patches;
 	}
 
-	private static Set<Task> done(RunProgress someProgress, String patchKey)
+	private boolean isStopDone(RunProfile someRun, int step, RunProgress someProgress, CropSetup setup)
+	{
+		PatchLocation patch = someRun.getStops().get(step).patch();
+		return patch != null && isDone(known(someProgress, patch, setup), patch, setup);
+	}
+
+	private LoadoutPlanner.Visit visit(RunProgress someProgress, PatchLocation patch, CropSetup setup)
+	{
+		Known known = known(someProgress, patch, setup);
+		if (isDone(known, patch, setup))
+		{
+			return LoadoutPlanner.Visit.SKIP;
+		}
+		return known.getDone().contains(Task.PLANT) ? LoadoutPlanner.Visit.PROTECT_ONLY : LoadoutPlanner.Visit.FULL;
+	}
+
+	private static boolean isDone(Known known, PatchLocation patch, CropSetup setup)
+	{
+		return known.isWaiting() || StopTasks.isDone(patch, setup, known.getDone());
+	}
+
+	private Known known(RunProgress someProgress, PatchLocation patch, CropSetup setup)
+	{
+		Set<Task> done = recorded(someProgress, patch.getKey());
+		if (done.contains(Task.PLANT))
+		{
+			return new Known(done, false);
+		}
+		PatchStatus status = statuses.status(patch);
+		if (status.getKind() != PatchStatus.Kind.GROWING)
+		{
+			return new Known(done, false);
+		}
+		done.add(Task.PLANT);
+		if (statuses.isComposted(patch))
+		{
+			done.add(Task.COMPOST);
+		}
+		if (statuses.isProtected(patch))
+		{
+			done.add(Task.PROTECT);
+		}
+		return new Known(done, !growsChosenCrop(patch, setup, status) || StopTasks.isDone(patch, setup, done));
+	}
+
+	private static boolean growsChosenCrop(PatchLocation patch, CropSetup setup, PatchStatus status)
+	{
+		Crop crop = setup.crop(patch.getType());
+		Plant plant = status.getPlant();
+		return crop != null && plant != null && crop.getKey().equals(plant.getCropKey());
+	}
+
+	private static Set<Task> recorded(RunProgress someProgress, String patchKey)
 	{
 		Set<Task> tasks = EnumSet.noneOf(Task.class);
 		for (String name : someProgress.done().getOrDefault(patchKey, Collections.emptyList()))
@@ -418,5 +505,12 @@ public class RunGuide
 			return new Target(bank.getLocation(), -1, bank.getLabel(), null, null, ItemID.COINS_10000);
 		}
 		return null;
+	}
+
+	@Value
+	private static class Known
+	{
+		Set<Task> done;
+		boolean waiting;
 	}
 }

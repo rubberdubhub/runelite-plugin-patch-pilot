@@ -36,8 +36,6 @@ import net.runelite.client.events.ConfigChanged;
 @Singleton
 public class ProgressWatcher
 {
-	private static final String COMPOST_SUFFIX = ".compost";
-	private static final String PROTECTED_SUFFIX = ".protected";
 	private static final int IDLE_ANIMATION = -1;
 	private static final int[] POUCH_RUNES = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2,
 		VarbitID.RUNE_POUCH_TYPE_3, VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
@@ -173,17 +171,17 @@ public class ProgressWatcher
 		String key = event.getKey();
 		Set<Task> tasks = EnumSet.noneOf(Task.class);
 		PatchLocation patch;
-		if (key.endsWith(COMPOST_SUFFIX))
+		if (key.endsWith(TimeTrackingStatus.COMPOST_SUFFIX))
 		{
-			patch = patchFor(key.substring(0, key.length() - COMPOST_SUFFIX.length()));
+			patch = patchFor(key.substring(0, key.length() - TimeTrackingStatus.COMPOST_SUFFIX.length()));
 			if (event.getNewValue() != null)
 			{
 				tasks.add(Task.COMPOST);
 			}
 		}
-		else if (key.endsWith(PROTECTED_SUFFIX))
+		else if (key.endsWith(TimeTrackingStatus.PROTECTED_SUFFIX))
 		{
-			patch = patchFor(key.substring(0, key.length() - PROTECTED_SUFFIX.length()));
+			patch = patchFor(key.substring(0, key.length() - TimeTrackingStatus.PROTECTED_SUFFIX.length()));
 			if ("true".equals(event.getNewValue()))
 			{
 				tasks.add(Task.PROTECT);

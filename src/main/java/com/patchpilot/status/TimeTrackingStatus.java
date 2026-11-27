@@ -11,6 +11,8 @@ import net.runelite.client.config.ConfigManager;
 public class TimeTrackingStatus implements StatusSource
 {
 	public static final String GROUP = "timetracking";
+	public static final String COMPOST_SUFFIX = ".compost";
+	public static final String PROTECTED_SUFFIX = ".protected";
 	private static final String TICK_OFFSET = "farmTickOffset";
 	private static final String TICK_OFFSET_PRECISION = "farmTickOffsetPrecision";
 	private static final String PLUGINS_GROUP = "runelite";
@@ -59,6 +61,25 @@ public class TimeTrackingStatus implements StatusSource
 			return PatchStatus.unknown();
 		}
 		return Growth.status(patch, saved, Instant.now().getEpochSecond());
+	}
+
+	@Override
+	public boolean isComposted(PatchLocation patch)
+	{
+		String compost = treatment(patch, COMPOST_SUFFIX);
+		return compost != null && !compost.isEmpty();
+	}
+
+	@Override
+	public boolean isProtected(PatchLocation patch)
+	{
+		return "true".equals(treatment(patch, PROTECTED_SUFFIX));
+	}
+
+	@Nullable
+	private String treatment(PatchLocation patch, String suffix)
+	{
+		return hasCharacter() ? configManager.getRSProfileConfiguration(GROUP, Growth.key(patch) + suffix) : null;
 	}
 
 	@Override

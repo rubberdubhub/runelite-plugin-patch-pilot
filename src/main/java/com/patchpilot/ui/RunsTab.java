@@ -236,6 +236,14 @@ class RunsTab extends JPanel
 				}
 			}
 			guide.start(run.getId());
+			if (!guide.isDoing(run.getId()))
+			{
+				JOptionPane.showMessageDialog(this,
+					"Every patch on this run is still growing, so there's nothing to do yet.",
+					"Start run", JOptionPane.INFORMATION_MESSAGE);
+				refreshView();
+				return;
+			}
 		}
 		showRun();
 	}
@@ -268,20 +276,20 @@ class RunsTab extends JPanel
 		return Kit.row(bankPicture(), bank.getName(), detail, buttons);
 	}
 
-	ListRow stopRowWithStatus(RunStop stop)
+	ListRow stopRowWithStatus(RunStop stop, JComponent... buttons)
 	{
 		PatchLocation patch = stop.patch();
 		if (patch == null)
 		{
-			return stopRow(stop);
+			return stopRow(stop, buttons);
 		}
 		PatchStatus status = statuses.status(patch);
 		String detail = StatusText.detail(status, StatusText.now());
 		if (detail == null)
 		{
-			return stopRow(stop);
+			return stopRow(stop, buttons);
 		}
-		ListRow row = Kit.row(patchPicture(patch.getType()), patch.getName(), detail);
+		ListRow row = Kit.row(patchPicture(patch.getType()), patch.getName(), detail, buttons);
 		row.setDetailColor(StatusText.colour(status, Kit.TEXT_DIM));
 		return row;
 	}

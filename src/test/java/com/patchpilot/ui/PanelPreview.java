@@ -134,6 +134,18 @@ public class PanelPreview
 		}
 
 		@Override
+		public boolean isComposted(PatchLocation patch)
+		{
+			return false;
+		}
+
+		@Override
+		public boolean isProtected(PatchLocation patch)
+		{
+			return false;
+		}
+
+		@Override
 		public boolean hasCharacter()
 		{
 			return true;
@@ -157,6 +169,18 @@ public class PanelPreview
 					new PatchReading(Plant.WEEDS, CropState.GROWING, 0));
 			}
 			return STATUSES.status(patch);
+		}
+
+		@Override
+		public boolean isComposted(PatchLocation patch)
+		{
+			return false;
+		}
+
+		@Override
+		public boolean isProtected(PatchLocation patch)
+		{
+			return false;
 		}
 
 		@Override
@@ -298,7 +322,12 @@ public class PanelPreview
 
 	private static RunGuide guide(java.util.function.Supplier<SavedRuns> runs)
 	{
-		return new RunGuide(runs, PanelPreview::sampleCrops, progress ->
+		return guide(runs, STATUSES);
+	}
+
+	private static RunGuide guide(java.util.function.Supplier<SavedRuns> runs, StatusSource statuses)
+	{
+		return new RunGuide(runs, PanelPreview::sampleCrops, statuses, progress ->
 		{
 		});
 	}
@@ -307,7 +336,7 @@ public class PanelPreview
 		boolean bankOpen)
 	{
 		SavedRuns runs = sampleRuns();
-		RunGuide guide = guide(() -> runs);
+		RunGuide guide = guide(() -> runs, RUN_STATUSES);
 		RunProgress progress = new RunProgress(runs.getRuns().get(0).getId(), stop);
 		progress.setStartedAt(Instant.now().getEpochSecond());
 		progress.done().putAll(done);
@@ -611,7 +640,20 @@ public class PanelPreview
 		hoveredRow.setHovered(true);
 		rows.add(hoveredRow);
 		rows.add(Box.createVerticalStrut(Kit.GAP_SMALL));
-		rows.add(Kit.note("The second row is under the mouse, so its buttons show; the mouse is on its cross."));
+		ListRow doneRow = Kit.row(PLACEHOLDERS.get(0, RowRenderer.ICON_WIDTH, RowRenderer.ICON_HEIGHT),
+			"Catherby", "Herb", new JLabel(KitIcons.tick(Kit.GOOD)));
+		doneRow.pinActions();
+		doneRow.setEnabled(false);
+		rows.add(doneRow);
+		rows.add(Box.createVerticalStrut(Kit.GAP_SMALL));
+		ListRow waitingRow = Kit.row(PLACEHOLDERS.get(0, RowRenderer.ICON_WIDTH, RowRenderer.ICON_HEIGHT),
+			"Troll Stronghold", "Ranarr, ready in 35m", new JLabel(KitIcons.clock(Kit.OUTLINE_HOVER)));
+		waitingRow.pinActions();
+		waitingRow.setEnabled(false);
+		rows.add(waitingRow);
+		rows.add(Box.createVerticalStrut(Kit.GAP_SMALL));
+		rows.add(Kit.note("The second row is under the mouse, so its buttons show; the mouse is on its cross."
+			+ " The last two are a run's stops: done, and still growing so the run passes it by."));
 		add(page, rows);
 
 		return page;

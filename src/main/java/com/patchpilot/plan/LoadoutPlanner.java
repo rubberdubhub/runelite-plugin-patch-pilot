@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 import net.runelite.api.gameval.ItemID;
 
@@ -40,16 +41,29 @@ public final class LoadoutPlanner
 	private static final Teleport CLOAK_TO_FAIRY_RING = TeleportCatalog.find("ardougne_cloak_kandarin_monastery");
 	private static final Set<Integer> ARDOUGNE_CLOAKS = ardougneCloaks();
 
+	public enum Visit
+	{
+		FULL,
+		PROTECT_ONLY,
+		SKIP
+	}
+
 	private LoadoutPlanner()
 	{
 	}
 
 	public static List<Leg> plan(RunProfile run, CropSetup setup)
 	{
+		return plan(run, setup, patch -> Visit.FULL);
+	}
+
+	public static List<Leg> plan(RunProfile run, CropSetup setup, Function<PatchLocation, Visit> visits)
+	{
 		List<Leg> legs = new ArrayList<>();
 		int startIndex = -1;
 		Bank bank = null;
 		List<PatchLocation> patches = new ArrayList<>();
+		Set<PatchLocation> protectOnly = new HashSet<>();
 		List<Teleport> teleports = new ArrayList<>();
 		List<RunStop> stops = run.getStops();
 		for (int i = 0; i < stops.size(); i++)
@@ -57,30 +71,46 @@ public final class LoadoutPlanner
 			RunStop stop = stops.get(i);
 			if (stop.isBank())
 			{
-				legs.add(leg(startIndex, bank, patches, teleports, stop.teleport(), setup));
+				legs.add(leg(startIndex, bank, patches, protectOnly, teleports, stop.teleport(), setup));
 				startIndex = i;
 				bank = stop.bank();
 				patches = new ArrayList<>();
+				protectOnly = new HashSet<>();
 				teleports = new ArrayList<>();
 			}
 			else if (stop.patch() != null)
 			{
+				Visit visit = visits.apply(stop.patch());
+				if (visit == Visit.SKIP)
+				{
+					continue;
+				}
 				patches.add(stop.patch());
 				teleports.add(stop.teleport());
+				if (visit == Visit.PROTECT_ONLY)
+				{
+					protectOnly.add(stop.patch());
+				}
 			}
 		}
-		legs.add(leg(startIndex, bank, patches, teleports, null, setup));
+		legs.add(leg(startIndex, bank, patches, protectOnly, teleports, null, setup));
 		return legs;
 	}
 
-	private static Leg leg(int stopIndex, @Nullable Bank bank, List<PatchLocation> patches, List<Teleport> teleports,
-		@Nullable Teleport toBank, CropSetup setup)
+	private static Leg leg(int stopIndex, @Nullable Bank bank, List<PatchLocation> patches,
+		Set<PatchLocation> protectOnly, List<Teleport> teleports, @Nullable Teleport toBank, CropSetup setup)
 	{
 		Map<Integer, LoadoutItem> loadout = new LinkedHashMap<>();
 		Set<PatchType> missing = EnumSet.noneOf(PatchType.class);
+		List<PatchLocation> worked = new ArrayList<>();
 		List<PatchLocation> planted = new ArrayList<>();
 		for (PatchLocation patch : patches)
 		{
+			if (protectOnly.contains(patch))
+			{
+				continue;
+			}
+			worked.add(patch);
 			if (setup.crop(patch.getType()) == null)
 			{
 				missing.add(patch.getType());
@@ -91,16 +121,16 @@ public final class LoadoutPlanner
 			}
 		}
 
-		if (!patches.isEmpty())
+		if (!worked.isEmpty())
 		{
 			tool(loadout, setup, Tool.SPADE);
 			tool(loadout, setup, Tool.RAKE);
 		}
-		if (sows(patches))
+		if (sows(worked))
 		{
 			tool(loadout, setup, Tool.SEED_DIBBER);
 		}
-		if (visits(patches, PatchType.CELASTRUS))
+		if (visits(worked, PatchType.CELASTRUS))
 		{
 			tool(loadout, setup, Tool.AXE);
 		}
@@ -124,7 +154,7 @@ public final class LoadoutPlanner
 			add(loadout, compost.getItemId(), compost.getDisplayName(), compost.isReusable() ? 1 : composted,
 				false, false, NONE);
 		}
-		for (PatchLocation patch : planted)
+		for (PatchLocation patch : patches)
 		{
 			PatchType type = patch.getType();
 			if (setup.protects(type))
@@ -140,7 +170,7 @@ public final class LoadoutPlanner
 		}
 		Set<String> worn = new HashSet<>();
 		Set<Integer> pouched = new HashSet<>();
-		Set<Integer> carried = setup.uses(Gear.FARMING_CAPE) && helps(Gear.FARMING_CAPE, patches, setup)
+		Set<Integer> carried = setup.uses(Gear.FARMING_CAPE) && helps(Gear.FARMING_CAPE, worked, setup)
 			? ARDOUGNE_CLOAKS : NONE;
 		boolean staff = takesStaff(toBank);
 		for (Teleport teleport : teleports)
@@ -158,7 +188,7 @@ public final class LoadoutPlanner
 		boolean capeWorn = false;
 		for (Gear gear : Gear.values())
 		{
-			if (!setup.uses(gear) || !helps(gear, patches, setup))
+			if (!setup.uses(gear) || !helps(gear, worked, setup))
 			{
 				continue;
 			}

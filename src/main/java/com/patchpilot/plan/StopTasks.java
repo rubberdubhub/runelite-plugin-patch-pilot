@@ -10,7 +10,6 @@ import com.patchpilot.data.Tool;
 import com.patchpilot.setup.CropSetup;
 import com.patchpilot.status.CropState;
 import com.patchpilot.status.PatchReading;
-import com.patchpilot.status.PatchStatus;
 import com.patchpilot.status.Plant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -166,11 +165,6 @@ public final class StopTasks
 	public static boolean isDone(PatchLocation patch, CropSetup setup, Set<Task> done)
 	{
 		return done.contains(Task.PLANT) && (done.contains(Task.PROTECT) || !setup.protects(patch.getType()));
-	}
-
-	public static boolean notReady(@Nullable PatchStatus status, Set<Task> done)
-	{
-		return status != null && status.getKind() == PatchStatus.Kind.GROWING && !done.contains(Task.PLANT);
 	}
 
 	public static Set<Task> doneBetween(PatchType type, CropSetup setup, @Nullable PatchReading before,

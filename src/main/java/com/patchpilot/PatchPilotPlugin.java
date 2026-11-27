@@ -112,7 +112,7 @@ public class PatchPilotPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		guide = new RunGuide(setupStore::loadRuns, setupStore::loadCropSetup, this::saveProgress);
+		guide = new RunGuide(setupStore::loadRuns, setupStore::loadCropSetup, timeTrackingStatus, this::saveProgress);
 		guide.restore(setupStore.loadProgress());
 		eventBus.register(patchObjects);
 		eventBus.register(gardeners);

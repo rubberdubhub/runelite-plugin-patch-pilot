@@ -9,7 +9,6 @@ import com.patchpilot.data.PatchType;
 import com.patchpilot.setup.CropSetup;
 import com.patchpilot.status.CropState;
 import com.patchpilot.status.PatchReading;
-import com.patchpilot.status.PatchStatus;
 import com.patchpilot.status.Plant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -205,18 +204,6 @@ public class StopTasksTest
 		assertTrue(StopTasks.isDone(HERB, crops(), EnumSet.of(Task.PLANT)));
 		assertFalse(StopTasks.isDone(TREE, crops(), EnumSet.of(Task.PLANT)));
 		assertTrue(StopTasks.isDone(TREE, crops(), EnumSet.of(Task.PLANT, Task.PROTECT)));
-	}
-
-	@Test
-	public void somethingStillGrowingIsNotReady()
-	{
-		PatchStatus growing = new PatchStatus(PatchStatus.Kind.GROWING, Plant.RANARR, 1000, HERBS_GROWING);
-		assertTrue(StopTasks.notReady(growing, none()));
-		assertFalse("planted this run", StopTasks.notReady(growing, EnumSet.of(Task.PLANT)));
-		assertFalse("grown since it was seen",
-			StopTasks.notReady(new PatchStatus(PatchStatus.Kind.READY, Plant.YEW, 0, YEW_UNCHECKED), none()));
-		assertFalse(StopTasks.notReady(PatchStatus.unknown(), none()));
-		assertFalse(StopTasks.notReady(null, none()));
 	}
 
 	@Test

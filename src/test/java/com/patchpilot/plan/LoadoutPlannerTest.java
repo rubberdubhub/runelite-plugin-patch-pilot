@@ -89,6 +89,29 @@ public class LoadoutPlannerTest
 	}
 
 	@Test
+	public void skippedPatchesAreLeftOutAndAPaymentOnlyVisitBringsItsPaymentAndTeleport()
+	{
+		RunProfile run = run("tree_falador falador_tablet", "tree_lumbridge lumbridge_tablet", "tree_varrock");
+		Leg leg = LoadoutPlanner.plan(run, crops(), patch -> patch.getKey().equals("tree_falador")
+			? LoadoutPlanner.Visit.PROTECT_ONLY
+			: patch.getKey().equals("tree_lumbridge") ? LoadoutPlanner.Visit.SKIP : LoadoutPlanner.Visit.FULL).get(0);
+
+		assertEquals(2, leg.getPatches().size());
+		assertEquals(names("Spade", "Rake", "Magic sapling", "Coconut", "Coins", "Falador tablet"), names(leg));
+		assertEquals(1, item(leg, "Magic sapling").getQuantity());
+		assertEquals(50, item(leg, "Coconut").getQuantity());
+		assertEquals(200, item(leg, "Coins").getQuantity());
+	}
+
+	@Test
+	public void aLegWithOnlyAPaymentToMakeNeedsNoTools()
+	{
+		Leg leg = LoadoutPlanner.plan(run("tree_falador"), crops(), patch -> LoadoutPlanner.Visit.PROTECT_ONLY).get(0);
+
+		assertEquals(names("Coconut"), names(leg));
+	}
+
+	@Test
 	public void aLegOfProtectedTreesNeedsCompostOnlyForCelastrusBark()
 	{
 		CropSetup setup = crops();

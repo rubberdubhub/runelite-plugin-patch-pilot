@@ -79,6 +79,16 @@ public class CropSetupTest
 		CropSetup bark = gson.fromJson(
 			"{\"choices\":{\"CELASTRUS\":{\"crop\":\"celastrus\",\"protect\":true,\"harvest\":true}}}", CropSetup.class);
 		assertTrue("saved before the compost choice, so it composts as it did", bark.composts(PatchType.CELASTRUS));
+		assertTrue("saved before the cloak choice, so it's paired", bark.pairsCloakWithStaff());
+	}
+
+	@Test
+	public void theCloakPairingIsSaved()
+	{
+		CropSetup fresh = new CropSetup();
+		assertTrue(fresh.pairsCloakWithStaff());
+		fresh.setCloakWithStaff(false);
+		assertFalse(gson.fromJson(gson.toJson(fresh), CropSetup.class).pairsCloakWithStaff());
 	}
 
 	@Test

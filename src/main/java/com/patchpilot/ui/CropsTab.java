@@ -222,6 +222,15 @@ class CropsTab extends JPanel
 			card.add(Box.createVerticalStrut(Kit.GAP_SMALL));
 			card.add(Kit.note("With the tool leprechaun: " + String.join(", ", stored) + "."));
 		}
+		card.add(Box.createVerticalStrut(Kit.GAP_SMALL));
+		JCheckBox cloak = Kit.checkBox(Kit.html("Pair fairy ring staves with Ardougne cloak"),
+			setup.pairsCloakWithStaff());
+		cloak.addActionListener(e ->
+		{
+			setup.setCloakWithStaff(cloak.isSelected());
+			save();
+		});
+		card.add(cloak);
 		return card;
 	}
 

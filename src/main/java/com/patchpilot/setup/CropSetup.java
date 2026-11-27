@@ -17,6 +17,7 @@ public class CropSetup
 	private Map<String, CropChoice> choices = new LinkedHashMap<>();
 	@Nullable
 	private Compost compost = DEFAULT_COMPOST;
+	private boolean cloakWithStaff = true;
 	@Nullable
 	private transient PlayerFacts facts;
 
@@ -80,6 +81,16 @@ public class CropSetup
 	public boolean compostsForBark(PatchType type)
 	{
 		return type == PatchType.CELASTRUS && harvests(type) && choice(type).isCompost();
+	}
+
+	public boolean pairsCloakWithStaff()
+	{
+		return cloakWithStaff;
+	}
+
+	public void setCloakWithStaff(boolean cloakWithStaff)
+	{
+		this.cloakWithStaff = cloakWithStaff;
 	}
 
 	public boolean brings(Tool tool)

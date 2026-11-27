@@ -71,6 +71,26 @@ public class BankFilterTest
 		assertFalse(layout.contains(ItemID.JEWL_NECKLACE_OF_SKILLS_1));
 	}
 
+	@Test
+	public void theHighestArdougneCloakTheBankHas()
+	{
+		CropSetup setup = new CropSetup();
+		setup.choice(PatchType.HERB).setCrop("ranarr");
+		RunProfile run = new SavedRuns().create("Ring");
+		run.add(RunStop.patch("herb_farming_guild").withTeleport("fairy_ring_cir_south_of_mount_karuulm"));
+		Leg leg = LoadoutPlanner.plan(run, setup).get(0);
+
+		Set<Integer> bank = new HashSet<>(Arrays.asList(ItemID.ARDY_CAPE_EASY, ItemID.ARDY_CAPE_HARD,
+			ItemID.ARDY_CAPE_MEDIUM));
+		List<Integer> layout = BankFilter.layout(leg, bank::contains, 99);
+		assertTrue(layout.contains(ItemID.ARDY_CAPE_HARD));
+		assertFalse(layout.contains(ItemID.ARDY_CAPE_MEDIUM));
+
+		bank.add(ItemID.ARDY_CAPE_ELITE);
+		assertTrue(BankFilter.layout(leg, bank::contains, 99).contains(ItemID.ARDY_CAPE_ELITE));
+		assertTrue("none shows the first", BankFilter.layout(leg, id -> false, 99).contains(ItemID.ARDY_CAPE_EASY));
+	}
+
 	private static Leg trees()
 	{
 		CropSetup setup = new CropSetup();

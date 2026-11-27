@@ -8,6 +8,7 @@ import com.patchpilot.data.PatchLocation;
 import com.patchpilot.data.PatchType;
 import com.patchpilot.data.Payment;
 import com.patchpilot.data.Teleport;
+import com.patchpilot.data.TeleportCatalog;
 import com.patchpilot.data.Tool;
 import com.patchpilot.setup.CropSetup;
 import com.patchpilot.setup.RunProfile;
@@ -36,6 +37,8 @@ public final class LoadoutPlanner
 	private static final double FARMING_CAPE_BOOST = 0.05;
 	private static final int WOAD_LEAVES = 3;
 	private static final double LIMPWURT_ROOTS_AVERAGE = 7.45;
+	private static final Teleport CLOAK_TO_FAIRY_RING = TeleportCatalog.find("ardougne_cloak_kandarin_monastery");
+	private static final Set<Integer> ARDOUGNE_CLOAKS = ardougneCloaks();
 
 	private LoadoutPlanner()
 	{
@@ -137,11 +140,19 @@ public final class LoadoutPlanner
 		}
 		Set<String> worn = new HashSet<>();
 		Set<Integer> pouched = new HashSet<>();
+		Set<Integer> carried = setup.uses(Gear.FARMING_CAPE) && helps(Gear.FARMING_CAPE, patches, setup)
+			? ARDOUGNE_CLOAKS : NONE;
+		boolean staff = takesStaff(toBank);
 		for (Teleport teleport : teleports)
 		{
-			teleport(loadout, setup, teleport, worn, pouched);
+			teleport(loadout, setup, teleport, worn, pouched, carried);
+			staff |= takesStaff(teleport);
 		}
-		teleport(loadout, setup, toBank, worn, pouched);
+		teleport(loadout, setup, toBank, worn, pouched, carried);
+		if (staff && setup.pairsCloakWithStaff())
+		{
+			cloak(loadout, worn, carried);
+		}
 
 		double xpBonus = 0;
 		boolean capeWorn = false;
@@ -304,7 +315,7 @@ public final class LoadoutPlanner
 	}
 
 	private static void teleport(Map<Integer, LoadoutItem> loadout, CropSetup setup, @Nullable Teleport teleport,
-		Set<String> worn, Set<Integer> pouched)
+		Set<String> worn, Set<Integer> pouched, Set<Integer> carried)
 	{
 		if (teleport == null)
 		{
@@ -336,7 +347,8 @@ public final class LoadoutPlanner
 					if (!loadout.containsKey(need.getItemId()))
 					{
 						String slot = teleport.getWornSlot();
-						boolean wears = teleport.getKind() == Teleport.Kind.WORN && (slot == null || worn.add(slot));
+						boolean wears = teleport.getKind() == Teleport.Kind.WORN && !carried.contains(need.getItemId())
+							&& (slot == null || worn.add(slot));
 						add(loadout, need, need.getQuantity(), wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
 					}
 					LoadoutItem kept = loadout.get(need.getItemId());
@@ -346,6 +358,34 @@ public final class LoadoutPlanner
 					break;
 			}
 		}
+	}
+
+	private static boolean takesStaff(@Nullable Teleport teleport)
+	{
+		return teleport != null && teleport.isFairyRing() && !teleport.getNeeds().isEmpty();
+	}
+
+	private static void cloak(Map<Integer, LoadoutItem> loadout, Set<String> worn, Set<Integer> carried)
+	{
+		for (int itemId : loadout.keySet())
+		{
+			if (ARDOUGNE_CLOAKS.contains(itemId))
+			{
+				return;
+			}
+		}
+		Teleport.Need cloak = CLOAK_TO_FAIRY_RING.getNeeds().get(0);
+		String slot = CLOAK_TO_FAIRY_RING.getWornSlot();
+		boolean wears = !carried.contains(cloak.getItemId()) && (slot == null || worn.add(slot));
+		add(loadout, cloak, 1, wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
+	}
+
+	private static Set<Integer> ardougneCloaks()
+	{
+		Teleport.Need cloak = CLOAK_TO_FAIRY_RING.getNeeds().get(0);
+		Set<Integer> ids = new HashSet<>(cloak.getAlsoCounts());
+		ids.add(cloak.getItemId());
+		return Collections.unmodifiableSet(ids);
 	}
 
 	private static void add(Map<Integer, LoadoutItem> loadout, Teleport.Need need, int quantity, LoadoutItem.Place place)

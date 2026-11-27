@@ -339,12 +339,31 @@ public class LoadoutPlannerTest
 	{
 		CropSetup setup = crops();
 		own(setup, Gear.GRACEFUL, Gear.FARMING_CAPE);
-		Leg leg = only(run("herb_ardougne ardougne_cloak_ardougne_farm"), setup);
+		Leg leg = only(run("herb_farming_guild max_cape_farming_guild"), setup);
 
-		assertEquals(LoadoutItem.Place.WORN, item(leg, "Ardougne cloak").getPlace());
+		assertEquals(LoadoutItem.Place.WORN, item(leg, "Max cape").getPlace());
 		assertNull(item(leg, "Graceful cape"));
 		assertNull(item(leg, "Farming cape"));
 		assertFalse(leg.isFarmingCapeWorn());
+	}
+
+	@Test
+	public void theFarmingCapeIsWornOverAnArdougneCloak()
+	{
+		CropSetup setup = crops();
+		own(setup, Gear.GRACEFUL, Gear.FARMING_CAPE);
+		Leg leg = only(run("herb_ardougne ardougne_cloak_ardougne_farm"), setup);
+
+		assertEquals(LoadoutItem.Place.WORN, item(leg, "Farming cape").getPlace());
+		assertTrue(leg.isFarmingCapeWorn());
+		LoadoutItem cloak = item(leg, "Ardougne cloak");
+		assertEquals("it teleports from the inventory", LoadoutItem.Place.INVENTORY, cloak.getPlace());
+		assertEquals(1, cloak.slots());
+		assertNull(item(leg, "Graceful cape"));
+
+		leg = only(run("tree_falador", "fruit_tree_catherby ardougne_cloak_ardougne_farm"), setup);
+		assertEquals("no herbs, so the cape stays home", LoadoutItem.Place.WORN, item(leg, "Ardougne cloak").getPlace());
+		assertNull(item(leg, "Farming cape"));
 	}
 
 	@Test
@@ -389,6 +408,69 @@ public class LoadoutPlannerTest
 		LoadoutItem secateurs = item(leg, "Magic secateurs");
 		assertEquals("they work from the inventory too", LoadoutItem.Place.INVENTORY, secateurs.getPlace());
 		assertEquals(1, secateurs.slots());
+	}
+
+	@Test
+	public void aFairyRingsStaffBringsAnyArdougneCloak()
+	{
+		CropSetup setup = crops();
+		Leg leg = only(run("herb_farming_guild fairy_ring_cir_south_of_mount_karuulm"), setup);
+
+		LoadoutItem cloak = item(leg, "Ardougne cloak");
+		assertEquals(ItemID.ARDY_CAPE_EASY, cloak.getItemId());
+		assertTrue("any tier does", cloak.getAlsoCounts().containsAll(Arrays.asList(ItemID.ARDY_CAPE_MEDIUM,
+			ItemID.ARDY_CAPE_HARD, ItemID.ARDY_CAPE_ELITE, ItemID.SKILLCAPE_MAX_ARDY)));
+		assertEquals(LoadoutItem.Place.WORN, cloak.getPlace());
+
+		own(setup, Gear.FARMING_CAPE);
+		leg = only(run("herb_farming_guild fairy_ring_cir_south_of_mount_karuulm"), setup);
+		assertEquals(LoadoutItem.Place.WORN, item(leg, "Farming cape").getPlace());
+		assertEquals(LoadoutItem.Place.INVENTORY, item(leg, "Ardougne cloak").getPlace());
+
+		setup.setCloakWithStaff(false);
+		leg = only(run("herb_farming_guild fairy_ring_cir_south_of_mount_karuulm"), setup);
+		assertNull(item(leg, "Ardougne cloak"));
+		assertEquals(LoadoutItem.Place.WORN, item(leg, "Farming cape").getPlace());
+
+		assertNull("no staff, no cloak", item(only(run("herb_farming_guild skills_necklace_farming_guild"), crops()),
+			"Ardougne cloak"));
+	}
+
+	@Test
+	public void theStaffToTheNextBankBringsTheCloakToo()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("herb_catherby", "bank:zanaris fairy_ring_bks_zanaris", "herb_falador"),
+			crops());
+
+		assertEquals(LoadoutItem.Place.WORN, item(legs.get(0), "Ardougne cloak").getPlace());
+		assertNull(item(legs.get(1), "Ardougne cloak"));
+	}
+
+	@Test
+	public void aCloakAlreadyTakenServesTheStaff()
+	{
+		String farm = "herb_ardougne ardougne_cloak_ardougne_farm";
+		String ring = "herb_farming_guild fairy_ring_cir_south_of_mount_karuulm";
+		for (RunProfile run : Arrays.asList(run(farm, ring), run(ring, farm)))
+		{
+			Leg leg = only(run, crops());
+			List<String> names = names(leg);
+			assertEquals(names.indexOf("Ardougne cloak"), names.lastIndexOf("Ardougne cloak"));
+			assertEquals("the farm needs cloak 2 or better", ItemID.ARDY_CAPE_MEDIUM,
+				item(leg, "Ardougne cloak").getItemId());
+		}
+	}
+
+	@Test
+	public void theCloakIsCarriedWhenAnotherCapeIsWorn()
+	{
+		Leg leg = only(run("herb_farming_guild max_cape_farming_guild",
+			"herb_catherby fairy_ring_cjr_sinclair_mansion"), crops());
+
+		assertEquals(LoadoutItem.Place.WORN, item(leg, "Max cape").getPlace());
+		LoadoutItem cloak = item(leg, "Ardougne cloak");
+		assertEquals(LoadoutItem.Place.INVENTORY, cloak.getPlace());
+		assertEquals(1, cloak.slots());
 	}
 
 	@Test

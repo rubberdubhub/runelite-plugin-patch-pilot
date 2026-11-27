@@ -127,6 +127,14 @@ public class TeleportCatalogTest
 	}
 
 	@Test
+	public void camelotReachesTheCatherbyFruitTree()
+	{
+		PatchLocation fruitTree = PatchCatalog.find("fruit_tree_catherby");
+		assertTrue(TeleportCatalog.near(fruitTree.getLocation())
+			.contains(TeleportCatalog.find("camelot_teleport")));
+	}
+
+	@Test
 	public void aTeleportLandingUpstairsStillCounts()
 	{
 		PatchLocation fossil = PatchCatalog.find("hardwood_tree_fossil_island_east");

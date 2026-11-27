@@ -17,7 +17,7 @@ import net.runelite.api.coords.WorldPoint;
 
 public final class TeleportCatalog
 {
-	public static final int REACH = 100;
+	public static final int REACH = 110;
 	private static final String FILE = "teleports.tsv";
 	private static final List<Teleport> TELEPORTS = load();
 

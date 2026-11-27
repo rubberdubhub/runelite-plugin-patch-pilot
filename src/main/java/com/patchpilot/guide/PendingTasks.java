@@ -9,7 +9,8 @@ import java.util.Set;
 
 final class PendingTasks
 {
-	static final int DELAY_TICKS = 1;
+	static final int MIN_TICKS = 1;
+	static final int MAX_TICKS = 5;
 
 	private static final class Change
 	{
@@ -26,14 +27,15 @@ final class PendingTasks
 		change.tick = tick;
 	}
 
-	Map<String, Set<Task>> release(int tick)
+	Map<String, Set<Task>> release(int tick, boolean animating)
 	{
 		Map<String, Set<Task>> released = new LinkedHashMap<>();
 		Iterator<Map.Entry<String, Change>> changes = held.entrySet().iterator();
 		while (changes.hasNext())
 		{
 			Map.Entry<String, Change> change = changes.next();
-			if (tick - change.getValue().tick >= DELAY_TICKS)
+			int waited = tick - change.getValue().tick;
+			if (waited >= MIN_TICKS && (!animating || waited >= MAX_TICKS))
 			{
 				released.put(change.getKey(), change.getValue().tasks);
 				changes.remove();

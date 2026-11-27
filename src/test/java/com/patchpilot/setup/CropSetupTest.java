@@ -75,6 +75,10 @@ public class CropSetupTest
 
 		CropSetup empty = gson.fromJson("{}", CropSetup.class);
 		assertNull(empty.crop(PatchType.HERB));
+
+		CropSetup bark = gson.fromJson(
+			"{\"choices\":{\"CELASTRUS\":{\"crop\":\"celastrus\",\"protect\":true,\"harvest\":true}}}", CropSetup.class);
+		assertTrue("saved before the compost choice, so it composts as it did", bark.composts(PatchType.CELASTRUS));
 	}
 
 	@Test
@@ -119,6 +123,13 @@ public class CropSetupTest
 		assertTrue("herbs can't be protected", setup.composts(PatchType.HERB));
 		assertFalse("the gardener protects it", setup.composts(PatchType.TREE));
 		assertTrue("protected, but compost means more bark", setup.composts(PatchType.CELASTRUS));
+		setup.choice(PatchType.CELASTRUS).setCompost(false);
+		assertFalse("protected, and the extra bark not wanted", setup.composts(PatchType.CELASTRUS));
+		setup.choice(PatchType.CELASTRUS).setProtect(false);
+		assertTrue("unprotected, so compost guards it", setup.composts(PatchType.CELASTRUS));
+		assertFalse(setup.compostsForBark(PatchType.CELASTRUS));
+		setup.choice(PatchType.CELASTRUS).setProtect(true);
+		setup.choice(PatchType.CELASTRUS).setCompost(true);
 
 		setup.choice(PatchType.TREE).setProtect(false);
 		assertTrue(setup.composts(PatchType.TREE));

@@ -324,7 +324,7 @@ public final class StopTasks
 			case RAKE:
 				return "Rake the weeds";
 			case COMPOST:
-				return "Compost the patch";
+				return setup.compostsForBark(type) ? "Compost the patch (improves yield)" : "Compost the patch";
 			case PLANT:
 				Crop crop = setup.crop(type);
 				if (crop == null)

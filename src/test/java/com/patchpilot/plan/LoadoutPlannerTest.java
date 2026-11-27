@@ -96,6 +96,11 @@ public class LoadoutPlannerTest
 		Leg leg = only(run("tree_falador", "fruit_tree_catherby", "celastrus_farming_guild"), setup);
 		assertEquals(1, item(leg, "Ultracompost").getQuantity());
 
+		setup.choice(PatchType.CELASTRUS).setCompost(false);
+		leg = only(run("tree_falador", "fruit_tree_catherby", "celastrus_farming_guild"), setup);
+		assertNull(item(leg, "Ultracompost"));
+		setup.choice(PatchType.CELASTRUS).setCompost(true);
+
 		setup.choice(PatchType.CELASTRUS).setHarvest(false);
 		leg = only(run("tree_falador", "fruit_tree_catherby", "celastrus_farming_guild"), setup);
 		assertNull(item(leg, "Ultracompost"));

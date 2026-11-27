@@ -70,11 +70,16 @@ public class CropSetup
 		{
 			return false;
 		}
-		if (type == PatchType.HERB || type == PatchType.ALLOTMENT || type == PatchType.CELASTRUS && harvests(type))
+		if (type == PatchType.HERB || type == PatchType.ALLOTMENT || compostsForBark(type))
 		{
 			return true;
 		}
 		return !protects(type);
+	}
+
+	public boolean compostsForBark(PatchType type)
+	{
+		return type == PatchType.CELASTRUS && harvests(type) && choice(type).isCompost();
 	}
 
 	public boolean brings(Tool tool)

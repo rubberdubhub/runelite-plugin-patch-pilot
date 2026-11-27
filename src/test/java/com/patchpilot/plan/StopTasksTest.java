@@ -145,6 +145,23 @@ public class StopTasksTest
 	}
 
 	@Test
+	public void aCelastrusIsCompostedForItsBarkOnlyIfChosen()
+	{
+		PatchLocation celastrus = PatchCatalog.find("celastrus_farming_guild");
+		CropSetup setup = crops();
+		setup.choice(PatchType.CELASTRUS).setCrop("celastrus");
+		List<StopTasks.Line> lines = StopTasks.lines(celastrus, setup, null, none());
+		assertTrue(labels(lines).contains("Compost the patch (improves yield)"));
+
+		setup.choice(PatchType.CELASTRUS).setCompost(false);
+		assertFalse(tasks(StopTasks.lines(celastrus, setup, null, none())).contains(Task.COMPOST));
+
+		setup.choice(PatchType.CELASTRUS).setProtect(false);
+		assertTrue("unprotected, it's composted against disease",
+			labels(StopTasks.lines(celastrus, setup, null, none())).contains("Compost the patch"));
+	}
+
+	@Test
 	public void theGardenerIsPaidOnceTheTreesCheckedAndOnceTheNewOnesPlanted()
 	{
 		assertEquals("check the tree first", null,

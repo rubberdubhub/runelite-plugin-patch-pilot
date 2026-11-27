@@ -107,12 +107,21 @@ class CropsTab extends JPanel
 		if (optionalHarvest)
 		{
 			JCheckBox harvest = Kit.checkBox(type.getHarvestLabel(), choice.isHarvest());
+			JCheckBox compost = type == PatchType.CELASTRUS ? yieldCompost(choice) : null;
 			harvest.addActionListener(e ->
 			{
 				choice.setHarvest(harvest.isSelected());
+				if (compost != null)
+				{
+					compost.setEnabled(harvest.isSelected());
+				}
 				save();
 			});
 			card.add(harvest);
+			if (compost != null)
+			{
+				card.add(compost);
+			}
 		}
 
 		JCheckBox protectBox = protect;
@@ -127,6 +136,18 @@ class CropsTab extends JPanel
 			save();
 		});
 		return card;
+	}
+
+	private JCheckBox yieldCompost(CropChoice choice)
+	{
+		JCheckBox box = Kit.checkBox("Use compost (improves yield)", choice.isCompost());
+		box.setEnabled(choice.isHarvest());
+		box.addActionListener(e ->
+		{
+			choice.setCompost(box.isSelected());
+			save();
+		});
+		return box;
 	}
 
 	private JPanel compostCard()

@@ -21,6 +21,7 @@ public class LoadoutItem
 	Set<Integer> alsoCounts;
 	Set<Integer> suppliedBy;
 	Place place;
+	int uses;
 
 	public int slots()
 	{
@@ -33,6 +34,11 @@ public class LoadoutItem
 
 	public LoadoutItem withQuantity(int newQuantity)
 	{
-		return new LoadoutItem(itemId, name, newQuantity, stacks, noted, alsoCounts, suppliedBy, place);
+		return new LoadoutItem(itemId, name, newQuantity, stacks, noted, alsoCounts, suppliedBy, place, uses);
+	}
+
+	public LoadoutItem withUses(int newUses)
+	{
+		return new LoadoutItem(itemId, name, quantity, stacks, noted, alsoCounts, suppliedBy, place, newUses);
 	}
 }

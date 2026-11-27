@@ -448,6 +448,17 @@ public class LoadoutPlannerTest
 		assertNull(run.getStops().get(0).getTeleportChoice());
 	}
 
+	@Test
+	public void countsHowManyTeleportsUseAKeptItem()
+	{
+		Leg leg = only(run("tree_farming_guild skills_necklace_farming_guild",
+			"herb_farming_guild skills_necklace_farming_guild"), crops());
+
+		assertEquals(2, item(leg, "Skills necklace").getUses());
+		assertEquals(1, item(leg, "Skills necklace").getQuantity());
+		assertEquals(0, item(leg, "Spade").getUses());
+	}
+
 	private static CropSetup crops()
 	{
 		CropSetup setup = new CropSetup();

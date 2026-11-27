@@ -1,6 +1,9 @@
 package com.patchpilot.guide;
 
 import com.patchpilot.PatchPilotConfig;
+import com.patchpilot.data.Axe;
+import com.patchpilot.data.Tool;
+import com.patchpilot.data.Versions;
 import com.patchpilot.plan.LoadoutItem;
 import com.patchpilot.plan.Leg;
 import com.patchpilot.setup.RunProgress;
@@ -18,6 +21,7 @@ import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.ScriptID;
+import net.runelite.api.Skill;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
@@ -179,7 +183,8 @@ public class BankFilter
 			return;
 		}
 		ItemContainer bank = client.getItemContainer(InventoryID.BANK);
-		List<Integer> layout = layout(leg, id -> bank != null && bank.count(id) > 0);
+		List<Integer> layout = layout(leg, id -> bank != null && bank.count(id) > 0,
+			client.getRealSkillLevel(Skill.WOODCUTTING));
 		items = Collections.unmodifiableSet(new LinkedHashSet<>(layout));
 		int[] slots = new int[layout.size()];
 		for (int i = 0; i < slots.length; i++)
@@ -289,30 +294,40 @@ public class BankFilter
 		icon = null;
 	}
 
-	static List<Integer> layout(Leg leg, IntPredicate inBank)
+	static List<Integer> layout(Leg leg, IntPredicate inBank, int woodcutting)
 	{
 		Set<Integer> ids = new LinkedHashSet<>();
 		for (LoadoutItem item : leg.getLoadout())
 		{
-			ids.add(bankId(item, inBank));
+			ids.add(bankId(item, inBank, woodcutting));
 		}
 		return new ArrayList<>(ids);
 	}
 
-	private static int bankId(LoadoutItem item, IntPredicate inBank)
+	private static int bankId(LoadoutItem item, IntPredicate inBank, int woodcutting)
 	{
+		if (item.getItemId() == Tool.AXE.getItemId())
+		{
+			int axe = Axe.best(inBank, woodcutting);
+			return axe > 0 ? axe : item.getItemId();
+		}
 		List<Integer> candidates = new ArrayList<>();
 		if (!item.isNoted())
 		{
 			candidates.add(item.getItemId());
 		}
 		candidates.addAll(item.getAlsoCounts());
+		int best = -1;
 		for (int candidate : candidates)
 		{
-			if (inBank.test(candidate))
+			if (inBank.test(candidate) && (best < 0 || Versions.better(candidate, best, item.getUses())))
 			{
-				return candidate;
+				best = candidate;
 			}
+		}
+		if (best > 0)
+		{
+			return best;
 		}
 		return candidates.isEmpty() ? item.getItemId() : candidates.get(0);
 	}

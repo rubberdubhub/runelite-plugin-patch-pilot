@@ -339,6 +339,8 @@ public final class LoadoutPlanner
 						boolean wears = teleport.getKind() == Teleport.Kind.WORN && (slot == null || worn.add(slot));
 						add(loadout, need, need.getQuantity(), wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
 					}
+					LoadoutItem kept = loadout.get(need.getItemId());
+					loadout.put(need.getItemId(), kept.withUses(kept.getUses() + 1));
 					break;
 				default:
 					break;
@@ -362,10 +364,12 @@ public final class LoadoutPlanner
 		boolean noted, Set<Integer> alsoCounts, Set<Integer> suppliedBy, LoadoutItem.Place place)
 	{
 		LoadoutItem had = loadout.get(itemId);
+		int uses = 0;
 		if (had != null)
 		{
 			quantity += had.getQuantity();
+			uses = had.getUses();
 		}
-		loadout.put(itemId, new LoadoutItem(itemId, name, quantity, stacks, noted, alsoCounts, suppliedBy, place));
+		loadout.put(itemId, new LoadoutItem(itemId, name, quantity, stacks, noted, alsoCounts, suppliedBy, place, uses));
 	}
 }

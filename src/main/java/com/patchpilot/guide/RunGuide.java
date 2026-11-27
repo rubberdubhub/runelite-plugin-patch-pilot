@@ -171,8 +171,24 @@ public class RunGuide
 	public synchronized void setHeld(Map<Integer, Integer> nowHeld)
 	{
 		held = Collections.unmodifiableMap(new HashMap<>(nowHeld));
-		announce();
+		if (atLoadoutStep())
+		{
+			announce();
+		}
 		checkLoadout();
+	}
+
+	private boolean atLoadoutStep()
+	{
+		RunProgress now = progress;
+		RunProfile current = run;
+		if (now == null || current == null)
+		{
+			return false;
+		}
+		int step = now.getStop();
+		return step == RunProgress.START
+			|| step >= 0 && step < current.getStops().size() && current.getStops().get(step).isBank();
 	}
 
 	public synchronized void setBankOpen(boolean open)

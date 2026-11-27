@@ -1,49 +1,49 @@
 package com.patchpilot.guide;
 
 import com.patchpilot.plan.Task;
-import java.util.Collections;
 import java.util.EnumSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
 final class PendingTasks
 {
-	static final int MAX_WAIT_TICKS = 5;
+	static final int DELAY_TICKS = 1;
 
-	private final Map<String, Set<Task>> held = new LinkedHashMap<>();
-	private int waited;
-
-	void add(String patchKey, Set<Task> tasks)
+	private static final class Change
 	{
-		held.computeIfAbsent(patchKey, k -> EnumSet.noneOf(Task.class)).addAll(tasks);
+		private final Set<Task> tasks = EnumSet.noneOf(Task.class);
+		private int tick;
 	}
 
-	Map<String, Set<Task>> releaseIfStill(boolean animating)
+	private final Map<String, Change> held = new LinkedHashMap<>();
+
+	void add(String patchKey, Set<Task> tasks, int tick)
 	{
-		return held.isEmpty() || animating ? Collections.emptyMap() : drain();
+		Change change = held.computeIfAbsent(patchKey, k -> new Change());
+		change.tasks.addAll(tasks);
+		change.tick = tick;
 	}
 
-	Map<String, Set<Task>> tick(boolean animating)
+	Map<String, Set<Task>> release(int tick)
 	{
-		if (held.isEmpty())
+		Map<String, Set<Task>> released = new LinkedHashMap<>();
+		Iterator<Map.Entry<String, Change>> changes = held.entrySet().iterator();
+		while (changes.hasNext())
 		{
-			return Collections.emptyMap();
+			Map.Entry<String, Change> change = changes.next();
+			if (tick - change.getValue().tick >= DELAY_TICKS)
+			{
+				released.put(change.getKey(), change.getValue().tasks);
+				changes.remove();
+			}
 		}
-		waited++;
-		return animating && waited < MAX_WAIT_TICKS ? Collections.emptyMap() : drain();
+		return released;
 	}
 
 	void clear()
 	{
 		held.clear();
-		waited = 0;
-	}
-
-	private Map<String, Set<Task>> drain()
-	{
-		Map<String, Set<Task>> released = new LinkedHashMap<>(held);
-		clear();
-		return released;
 	}
 }

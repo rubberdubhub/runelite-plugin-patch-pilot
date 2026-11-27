@@ -19,7 +19,6 @@ import net.runelite.api.EnumComposition;
 import net.runelite.api.EnumID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
-import net.runelite.api.Player;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
@@ -38,7 +37,6 @@ public class ProgressWatcher
 {
 	private static final String COMPOST_SUFFIX = ".compost";
 	private static final String PROTECTED_SUFFIX = ".protected";
-	private static final int IDLE_ANIMATION = -1;
 	private static final int[] POUCH_RUNES = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2,
 		VarbitID.RUNE_POUCH_TYPE_3, VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
 	private static final int[] POUCH_AMOUNTS = {VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2,
@@ -204,8 +202,7 @@ public class ProgressWatcher
 			String patchKey = patch.getKey();
 			clientThread.invoke(() ->
 			{
-				pending.add(patchKey, tasks);
-				tickOff(pending.releaseIfStill(animating()));
+				pending.add(patchKey, tasks, client.getTickCount());
 			});
 		}
 	}
@@ -213,13 +210,7 @@ public class ProgressWatcher
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
-		tickOff(pending.tick(animating()));
-	}
-
-	private boolean animating()
-	{
-		Player player = client.getLocalPlayer();
-		return player != null && player.getAnimation() != IDLE_ANIMATION;
+		tickOff(pending.release(client.getTickCount()));
 	}
 
 	private void tickOff(Map<String, Set<Task>> released)

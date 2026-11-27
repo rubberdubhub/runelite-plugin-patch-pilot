@@ -75,6 +75,20 @@ public class RunGuideTest
 	}
 
 	@Test
+	public void whatsHeldOnlyRedrawsTheRunAtALoadoutStep()
+	{
+		guide.start(herbs.getId());
+		int before = changes;
+		guide.setHeld(Collections.singletonMap(ItemID.SPADE, 1));
+		assertEquals("the loadout's ticks follow it", before + 1, changes);
+
+		guide.goTo(0);
+		before = changes;
+		guide.setHeld(Collections.singletonMap(ItemID.UNIDENTIFIED_RANARR, 9));
+		assertEquals("at a patch the herbs landing changes nothing shown", before, changes);
+	}
+
+	@Test
 	public void startingWithTheLoadoutAlreadyHeldGoesStraightToTheFirstPatch()
 	{
 		guide.setHeld(loadoutAt(RunProgress.START));

@@ -12,58 +12,46 @@ import org.junit.Test;
 public class PendingTasksTest
 {
 	@Test
-	public void tickedAtOnceWhenThePlayersStill()
+	public void heldForOneTick()
 	{
 		PendingTasks pending = new PendingTasks();
-		pending.add("herb_catherby", EnumSet.of(Task.PLANT));
+		pending.add("herb_catherby", EnumSet.of(Task.HARVEST), 10);
 
-		assertEquals(Collections.singletonMap("herb_catherby", EnumSet.of(Task.PLANT)), pending.releaseIfStill(false));
-		assertTrue("nothing left", pending.tick(false).isEmpty());
-	}
-
-	@Test
-	public void heldWhileTheLastHerbsBeingPicked()
-	{
-		PendingTasks pending = new PendingTasks();
-		pending.add("herb_catherby", EnumSet.of(Task.HARVEST));
-
-		assertTrue(pending.releaseIfStill(true).isEmpty());
-		assertTrue(pending.tick(true).isEmpty());
-		assertEquals("ticked once the animation stops", Collections.singletonMap("herb_catherby",
-			EnumSet.of(Task.HARVEST)), pending.tick(false));
-	}
-
-	@Test
-	public void neverHeldLongerThanAFewTicks()
-	{
-		PendingTasks pending = new PendingTasks();
-		pending.add("herb_catherby", EnumSet.of(Task.HARVEST));
-		for (int tick = 1; tick < PendingTasks.MAX_WAIT_TICKS; tick++)
-		{
-			assertTrue("tick " + tick, pending.tick(true).isEmpty());
-		}
-		assertEquals("straight on to composting: ticked anyway", 1, pending.tick(true).size());
+		assertTrue("not on the tick it's seen", pending.release(10).isEmpty());
+		assertEquals(Collections.singletonMap("herb_catherby", EnumSet.of(Task.HARVEST)), pending.release(11));
+		assertTrue("nothing left", pending.release(12).isEmpty());
 	}
 
 	@Test
 	public void aChangeThatTicksNothingIsHeldToo()
 	{
 		PendingTasks pending = new PendingTasks();
-		pending.add("herb_catherby", EnumSet.noneOf(Task.class));
+		pending.add("herb_catherby", EnumSet.noneOf(Task.class), 10);
 
-		assertTrue(pending.tick(true).isEmpty());
-		assertEquals(Collections.singletonMap("herb_catherby", EnumSet.noneOf(Task.class)), pending.tick(false));
+		assertTrue(pending.release(10).isEmpty());
+		assertEquals(Collections.singletonMap("herb_catherby", EnumSet.noneOf(Task.class)), pending.release(11));
 	}
 
 	@Test
-	public void tasksSeenWhileHeldGoTogether()
+	public void eachChangeWaitsItsOwnTick()
 	{
 		PendingTasks pending = new PendingTasks();
-		pending.add("herb_catherby", EnumSet.of(Task.HARVEST));
-		pending.add("herb_catherby", EnumSet.of(Task.COMPOST));
-		pending.add("flower_catherby", EnumSet.of(Task.PLANT));
+		pending.add("herb_catherby", EnumSet.of(Task.HARVEST), 10);
+		pending.add("flower_catherby", EnumSet.of(Task.HARVEST), 11);
 
-		Map<String, Set<Task>> released = pending.tick(false);
+		assertEquals(Collections.singleton("herb_catherby"), pending.release(11).keySet());
+		assertEquals(Collections.singleton("flower_catherby"), pending.release(12).keySet());
+	}
+
+	@Test
+	public void tasksSeenOnTheSameTickGoTogether()
+	{
+		PendingTasks pending = new PendingTasks();
+		pending.add("herb_catherby", EnumSet.of(Task.HARVEST), 10);
+		pending.add("herb_catherby", EnumSet.of(Task.COMPOST), 10);
+		pending.add("flower_catherby", EnumSet.of(Task.PLANT), 10);
+
+		Map<String, Set<Task>> released = pending.release(11);
 		assertEquals(EnumSet.of(Task.HARVEST, Task.COMPOST), released.get("herb_catherby"));
 		assertEquals(EnumSet.of(Task.PLANT), released.get("flower_catherby"));
 	}

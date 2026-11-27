@@ -13,7 +13,7 @@ public enum PatchType
 	TREE("Tree", 0, HarvestRule.NONE, null, 200),
 	FRUIT_TREE("Fruit tree", 0, HarvestRule.OPTIONAL, "Pick the fruit", 200),
 	HARDWOOD_TREE("Hardwood tree", 0, HarvestRule.NONE, null, 200),
-	CALQUAT("Calquat", 0, HarvestRule.ALWAYS, null, 0),
+	CALQUAT("Calquat", 0, HarvestRule.ALWAYS, null, 200),
 	CELASTRUS("Celastrus", 0, HarvestRule.OPTIONAL, "Harvest the bark", 0),
 	REDWOOD("Redwood", 0, HarvestRule.NONE, null, 2000);
 

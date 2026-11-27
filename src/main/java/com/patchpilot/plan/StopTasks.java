@@ -128,11 +128,8 @@ public final class StopTasks
 				}
 				else
 				{
-					if (type == PatchType.CELASTRUS)
-					{
-						items.add(Tool.AXE.getItemId());
-						items.addAll(Tool.AXE.getAlternatives());
-					}
+					items.add(Tool.AXE.getItemId());
+					items.addAll(Tool.AXE.getAlternatives());
 					items.add(Tool.SPADE.getItemId());
 				}
 				break;
@@ -316,11 +313,7 @@ public final class StopTasks
 					? "Dig up the " + (dead ? "dead" : "diseased") + " tree"
 					: "Clear the " + (dead ? "dead" : "diseased") + " " + cropNoun(type);
 			case REMOVE:
-				if (type.getRemovalFee() > 0)
-				{
-					return "Pay the gardener to remove the tree";
-				}
-				return type == PatchType.CELASTRUS ? "Chop the tree down and dig it up" : "Dig up the tree";
+				return type.getRemovalFee() > 0 ? "Pay the gardener to remove the tree" : "Chop the tree down and dig it up";
 			case RAKE:
 				return "Rake the weeds";
 			case COMPOST:

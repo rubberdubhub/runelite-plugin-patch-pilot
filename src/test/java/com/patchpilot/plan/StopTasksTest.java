@@ -133,7 +133,7 @@ public class StopTasksTest
 	{
 		assertEquals(EnumSet.of(Task.CHECK, Task.HARVEST, Task.REMOVE, Task.PLANT, Task.PROTECT),
 			tasks(StopTasks.lines(FRUIT, crops(), null, none())));
-		assertEquals("calquats are dug up, not chopped by the gardener", "Dig up the tree",
+		assertEquals("the gardener chops a calquat down too", "Pay the gardener to remove the tree",
 			StopTasks.lines(CALQUAT, crops(), null, none()).get(2).getLabel());
 		for (StopTasks.Line line : StopTasks.lines(PatchCatalog.find("celastrus_farming_guild"), crops(), null, none()))
 		{
@@ -172,8 +172,10 @@ public class StopTasksTest
 			StopTasks.lines(TREE, crops(), null, EnumSet.of(Task.CHECK, Task.REMOVE))));
 		assertEquals("composting or not", Task.PROTECT, StopTasks.gardenerNext(PatchType.TREE,
 			StopTasks.lines(TREE, crops(), null, EnumSet.of(Task.CHECK, Task.REMOVE, Task.PLANT))));
-		assertEquals("a calquat's dug up, not paid for", null, StopTasks.gardenerNext(PatchType.CALQUAT,
+		assertEquals("a calquat's picked, then paid for", Task.REMOVE, StopTasks.gardenerNext(PatchType.CALQUAT,
 			StopTasks.lines(CALQUAT, crops(), null, EnumSet.of(Task.CHECK, Task.HARVEST))));
+		assertEquals("pick the fruit first", null, StopTasks.gardenerNext(PatchType.CALQUAT,
+			StopTasks.lines(CALQUAT, crops(), null, EnumSet.of(Task.CHECK))));
 	}
 
 	@Test

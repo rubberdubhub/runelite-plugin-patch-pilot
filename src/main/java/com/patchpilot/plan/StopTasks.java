@@ -203,8 +203,8 @@ public final class StopTasks
 			{
 				done.add(Task.CHECK);
 			}
-			if (before.getState() == CropState.HARVESTABLE && after.getState() == CropState.HARVESTABLE
-				&& before.getStage() > 0 && after.getStage() == 0)
+			if (type.isTree() && before.getState() == CropState.HARVESTABLE
+				&& after.getState() == CropState.HARVESTABLE && before.getStage() > 0 && after.getStage() == 0)
 			{
 				done.add(Task.HARVEST);
 			}

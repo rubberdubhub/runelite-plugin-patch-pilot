@@ -82,6 +82,10 @@ public class PatchObjects
 	public void scan()
 	{
 		pieces.clear();
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
 		WorldView view = client.getTopLevelWorldView();
 		Scene scene = view == null ? null : view.getScene();
 		if (scene == null)

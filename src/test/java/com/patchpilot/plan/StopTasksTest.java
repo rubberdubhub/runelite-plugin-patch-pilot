@@ -243,6 +243,26 @@ public class StopTasksTest
 	}
 
 	@Test
+	public void herbsAndAllotmentsArePickedOnceThePatchIsEmpty()
+	{
+		assertEquals(Arrays.asList(none(), none(), EnumSet.of(Task.HARVEST)),
+			doneThrough(PatchType.HERB, "72:1", "73:2", "74:3", "3:4"));
+		assertEquals(Arrays.asList(none(), none(), EnumSet.of(Task.HARVEST)),
+			doneThrough(PatchType.ALLOTMENT, "60:1", "61:2", "62:3", "3:4"));
+	}
+
+	private static List<Set<Task>> doneThrough(PatchType type, String... values)
+	{
+		List<Set<Task>> done = new ArrayList<>();
+		for (int i = 1; i < values.length; i++)
+		{
+			done.add(StopTasks.doneBetween(type, crops(), Growth.read(type, values[i - 1]),
+				Growth.read(type, values[i])));
+		}
+		return done;
+	}
+
+	@Test
 	public void plantingTicksOnlyWhatThePatchNeededFirst()
 	{
 		assertEquals("cleared already: nothing else to tick", EnumSet.of(Task.PLANT),

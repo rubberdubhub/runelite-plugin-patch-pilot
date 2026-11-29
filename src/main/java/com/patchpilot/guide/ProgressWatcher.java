@@ -6,6 +6,7 @@ import com.patchpilot.plan.StopTasks;
 import com.patchpilot.plan.Task;
 import com.patchpilot.status.Growth;
 import com.patchpilot.status.TimeTrackingStatus;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,9 +15,11 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
@@ -32,8 +35,6 @@ import net.runelite.client.events.ConfigChanged;
 @Singleton
 public class ProgressWatcher
 {
-	private static final int IDLE_ANIMATION = -1;
-
 	@Inject
 	private Client client;
 	@Inject
@@ -45,7 +46,7 @@ public class ProgressWatcher
 
 	@Nullable
 	private volatile RunGuide guide;
-	private final PendingTasks pending = new PendingTasks();
+	private final Arrival arrival = new Arrival();
 
 	public void start(RunGuide runGuide)
 	{
@@ -55,7 +56,7 @@ public class ProgressWatcher
 	public void stop()
 	{
 		guide = null;
-		clientThread.invoke(pending::clear);
+		clientThread.invoke(arrival::clear);
 	}
 
 	public void readHeld()
@@ -113,75 +114,93 @@ public class ProgressWatcher
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		RunGuide current = guide;
-		if (current == null || !TimeTrackingStatus.GROUP.equals(event.getGroup()) || event.getProfile() == null
+		if (guide == null || !TimeTrackingStatus.GROUP.equals(event.getGroup()) || event.getProfile() == null
 			|| !event.getProfile().equals(configManager.getRSProfileKey()))
 		{
 			return;
 		}
 		String key = event.getKey();
-		Set<Task> tasks = EnumSet.noneOf(Task.class);
-		PatchLocation patch;
 		if (key.endsWith(TimeTrackingStatus.COMPOST_SUFFIX))
 		{
-			patch = patchFor(key.substring(0, key.length() - TimeTrackingStatus.COMPOST_SUFFIX.length()));
-			if (event.getNewValue() != null)
-			{
-				tasks.add(Task.COMPOST);
-			}
+			tickOff(patchFor(key.substring(0, key.length() - TimeTrackingStatus.COMPOST_SUFFIX.length())),
+				event.getNewValue() == null ? Collections.emptySet() : EnumSet.of(Task.COMPOST));
 		}
 		else if (key.endsWith(TimeTrackingStatus.PROTECTED_SUFFIX))
 		{
-			patch = patchFor(key.substring(0, key.length() - TimeTrackingStatus.PROTECTED_SUFFIX.length()));
-			if ("true".equals(event.getNewValue()))
-			{
-				tasks.add(Task.PROTECT);
-			}
+			tickOff(patchFor(key.substring(0, key.length() - TimeTrackingStatus.PROTECTED_SUFFIX.length())),
+				"true".equals(event.getNewValue()) ? EnumSet.of(Task.PROTECT) : Collections.emptySet());
 		}
 		else
 		{
-			patch = patchFor(key);
+			PatchLocation patch = patchFor(key);
 			if (patch != null)
 			{
-				tasks.addAll(StopTasks.doneBetween(patch.getType(), current.crops(),
-					Growth.read(patch.getType(), event.getOldValue()),
-					Growth.read(patch.getType(), event.getNewValue())));
+				clientThread.invoke(() -> patchChanged(patch, event.getOldValue(), event.getNewValue()));
 			}
 		}
-		if (patch != null)
+	}
+
+	private void patchChanged(PatchLocation patch, @Nullable String before, @Nullable String after)
+	{
+		if (arrival.holds(patch.getKey(), client.getTickCount()))
 		{
-			String patchKey = patch.getKey();
-			clientThread.invoke(() ->
-			{
-				pending.add(patchKey, tasks, client.getTickCount());
-			});
+			arrival.add(patch.getKey(), before, after);
+			return;
 		}
+		tickOffBetween(patch, before, after);
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
-		tickOff(pending.release(client.getTickCount(), animating()));
-	}
-
-	private boolean animating()
-	{
 		Player player = client.getLocalPlayer();
-		return player != null && player.getAnimation() != IDLE_ANIMATION;
-	}
-
-	private void tickOff(Map<String, Set<Task>> released)
-	{
-		RunGuide current = guide;
-		if (current == null || released.isEmpty())
+		if (player == null)
 		{
 			return;
 		}
-		for (Map.Entry<String, Set<Task>> patch : released.entrySet())
+		int tick = client.getTickCount();
+		arrival.at(player.getWorldLocation().getRegionID(), tick);
+		for (Map.Entry<String, Arrival.Change> change : arrival.settled(tick).entrySet())
 		{
-			current.tasksDone(patch.getKey(), patch.getValue());
+			tickOffBetween(PatchCatalog.find(change.getKey()), change.getValue().getBefore(),
+				change.getValue().getAfter());
 		}
-		current.patchesChanged();
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			arrival.clear();
+		}
+	}
+
+	private void tickOffBetween(@Nullable PatchLocation patch, @Nullable String before, @Nullable String after)
+	{
+		RunGuide current = guide;
+		if (current != null && patch != null)
+		{
+			tickOff(patch, StopTasks.doneBetween(patch.getType(), current.crops(),
+				Growth.read(patch.getType(), before), Growth.read(patch.getType(), after)));
+		}
+	}
+
+	private void tickOff(@Nullable PatchLocation patch, Set<Task> tasks)
+	{
+		if (patch == null)
+		{
+			return;
+		}
+		clientThread.invoke(() ->
+		{
+			RunGuide current = guide;
+			if (current != null)
+			{
+				current.tasksDone(patch.getKey(), tasks);
+				current.patchesChanged();
+			}
+		});
 	}
 
 	@Nullable

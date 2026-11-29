@@ -8,6 +8,7 @@ import com.patchpilot.data.PatchLocation;
 import com.patchpilot.plan.LoadoutCheck;
 import com.patchpilot.plan.LoadoutPlanner;
 import com.patchpilot.plan.Leg;
+import com.patchpilot.plan.ShoppingList;
 import com.patchpilot.plan.StopTasks;
 import com.patchpilot.plan.Task;
 import com.patchpilot.setup.CropSetup;
@@ -52,6 +53,8 @@ public class RunGuide
 	private volatile Map<Integer, Integer> held = Collections.emptyMap();
 	@Nullable
 	private volatile Map<Integer, Integer> stock;
+	@Nullable
+	private volatile String shoppingRunId;
 	private volatile boolean bankOpen;
 	private boolean bankVisited;
 
@@ -280,6 +283,27 @@ public class RunGuide
 	public Map<Integer, Integer> stock()
 	{
 		return stock;
+	}
+
+	public void setShoppingRun(@Nullable String runId)
+	{
+		shoppingRunId = runId;
+	}
+
+	@Nullable
+	public RunProfile shoppingRun()
+	{
+		String runId = shoppingRunId;
+		return runId == null ? run : loadRuns.get().find(runId);
+	}
+
+	public ShoppingList shoppingList(RunProfile someRun)
+	{
+		RunProgress now = progress;
+		RunProgress its = now != null && now.getRunId().equals(someRun.getId()) ? now
+			: new RunProgress(someRun.getId(), RunProgress.START);
+		CropSetup setup = loadCrops.get();
+		return ShoppingList.of(someRun, setup, patch -> visit(its, patch, setup));
 	}
 
 	public Map<Integer, Integer> heldForLoadout()

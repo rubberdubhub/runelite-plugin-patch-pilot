@@ -68,14 +68,23 @@ final class RunCard
 		card.add(Box.createVerticalStrut(Kit.GAP_SMALL));
 		card.add(buttons(tab, run));
 
-		ShoppingList list = ShoppingList.of(run, tab.crops());
-		if (list.isEmpty() && list.getMissingCrops().isEmpty())
+		if (run.getStops().isEmpty())
 		{
 			return card;
 		}
 		card.add(Box.createVerticalStrut(Kit.GAP));
 		card.add(Kit.heading("Shopping list"));
-		card.add(Kit.note("Totals for your whole run regardless of patch state."));
+		ShoppingList list = tab.guide().shoppingList(run);
+		if (list.isEmpty() && list.getMissingCrops().isEmpty())
+		{
+			JLabel nothing = small("Nothing to buy", Kit.TEXT_DIM);
+			nothing.setIcon(KitIcons.tick(Kit.GOOD));
+			nothing.setIconTextGap(ICON_GAP);
+			nothing.setBorder(new EmptyBorder(Kit.GAP_SMALL, 0, 0, 0));
+			card.add(nothing);
+			return card;
+		}
+		card.add(Kit.note("Totals for the patches that are ready, empty or unknown."));
 		for (PatchType type : list.getMissingCrops())
 		{
 			JLabel missing = Kit.note("Choose a " + type.getDisplayName().toLowerCase(Locale.ROOT) + " crop");

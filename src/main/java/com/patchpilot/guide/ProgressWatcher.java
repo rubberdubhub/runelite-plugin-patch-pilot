@@ -2,7 +2,6 @@ package com.patchpilot.guide;
 
 import com.patchpilot.data.PatchCatalog;
 import com.patchpilot.data.PatchLocation;
-import com.patchpilot.data.Tool;
 import com.patchpilot.plan.StopTasks;
 import com.patchpilot.plan.Task;
 import com.patchpilot.status.Growth;
@@ -15,10 +14,7 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
-import net.runelite.api.EnumComposition;
-import net.runelite.api.EnumID;
 import net.runelite.api.Item;
-import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.events.GameTick;
@@ -28,7 +24,6 @@ import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
-import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -38,11 +33,6 @@ import net.runelite.client.events.ConfigChanged;
 public class ProgressWatcher
 {
 	private static final int IDLE_ANIMATION = -1;
-	private static final int[] POUCH_RUNES = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2,
-		VarbitID.RUNE_POUCH_TYPE_3, VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
-	private static final int[] POUCH_AMOUNTS = {VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2,
-		VarbitID.RUNE_POUCH_QUANTITY_3, VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5,
-		VarbitID.RUNE_POUCH_QUANTITY_6};
 
 	@Inject
 	private Client client;
@@ -50,6 +40,8 @@ public class ProgressWatcher
 	private ConfigManager configManager;
 	@Inject
 	private ClientThread clientThread;
+	@Inject
+	private RunePouch runePouch;
 
 	@Nullable
 	private volatile RunGuide guide;
@@ -76,90 +68,16 @@ public class ProgressWatcher
 		Map<Integer, Integer> held = new HashMap<>();
 		count(client.getItemContainer(InventoryID.INV), held);
 		count(client.getItemContainer(InventoryID.WORN), held);
-		if (holds(held, Tool.RUNE_POUCH))
-		{
-			countPouch(held);
-		}
+		runePouch.addRunes(held);
 		current.setHeld(held);
-		readStock(current);
-	}
-
-	private void readStock(RunGuide current)
-	{
-		ItemContainer bank = current.isBankOpen() ? client.getItemContainer(InventoryID.BANK) : null;
-		if (bank == null)
-		{
-			current.setStock(null);
-			return;
-		}
-		Map<Integer, Integer> owned = new HashMap<>();
-		countUnnoted(bank, owned);
-		countUnnoted(client.getItemContainer(InventoryID.INV), owned);
-		countUnnoted(client.getItemContainer(InventoryID.WORN), owned);
-		if (holds(owned, Tool.RUNE_POUCH))
-		{
-			countPouch(owned);
-		}
-		current.setStock(owned);
-	}
-
-	private void countUnnoted(@Nullable ItemContainer container, Map<Integer, Integer> owned)
-	{
-		Map<Integer, Integer> counts = new HashMap<>();
-		count(container, counts);
-		for (Map.Entry<Integer, Integer> entry : counts.entrySet())
-		{
-			ItemComposition item = client.getItemDefinition(entry.getKey());
-			int itemId = item.getNote() != -1 ? item.getLinkedNoteId() : entry.getKey();
-			owned.merge(itemId, entry.getValue(), Integer::sum);
-		}
 	}
 
 	@Subscribe
 	public void onVarbitChanged(VarbitChanged event)
 	{
-		for (int i = 0; i < POUCH_RUNES.length; i++)
+		if (RunePouch.isVarbit(event.getVarbitId()))
 		{
-			if (event.getVarbitId() == POUCH_RUNES[i] || event.getVarbitId() == POUCH_AMOUNTS[i])
-			{
-				readHeld();
-				return;
-			}
-		}
-	}
-
-	private static boolean holds(Map<Integer, Integer> held, Tool tool)
-	{
-		if (held.containsKey(tool.getItemId()))
-		{
-			return true;
-		}
-		for (int other : tool.getAlternatives())
-		{
-			if (held.containsKey(other))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private void countPouch(Map<Integer, Integer> held)
-	{
-		EnumComposition runes = client.getEnum(EnumID.RUNEPOUCH_RUNE);
-		if (runes == null)
-		{
-			return;
-		}
-		for (int i = 0; i < POUCH_RUNES.length; i++)
-		{
-			int rune = client.getVarbitValue(POUCH_RUNES[i]);
-			int amount = client.getVarbitValue(POUCH_AMOUNTS[i]);
-			int itemId = rune > 0 ? runes.getIntValue(rune) : 0;
-			if (itemId > 0 && amount > 0)
-			{
-				held.merge(itemId, amount, Integer::sum);
-			}
+			readHeld();
 		}
 	}
 
@@ -170,14 +88,6 @@ public class ProgressWatcher
 		{
 			readHeld();
 		}
-		else if (event.getContainerId() == InventoryID.BANK)
-		{
-			RunGuide current = guide;
-			if (current != null)
-			{
-				readStock(current);
-			}
-		}
 	}
 
 	@Subscribe
@@ -187,7 +97,6 @@ public class ProgressWatcher
 		if (current != null && event.getGroupId() == InterfaceID.BANKMAIN)
 		{
 			current.setBankOpen(true);
-			readStock(current);
 		}
 	}
 
@@ -198,7 +107,6 @@ public class ProgressWatcher
 		if (current != null && event.getGroupId() == InterfaceID.BANKMAIN)
 		{
 			current.setBankOpen(false);
-			readStock(current);
 		}
 	}
 

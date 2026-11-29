@@ -22,7 +22,7 @@ public class ShoppingListTest
 	@Test
 	public void addsUpTheWholeRunWhateverTheLegs()
 	{
-		ShoppingList list = ShoppingList.of(run(RunStop.patch("tree_falador"), RunStop.bank("catherby"),
+		ShoppingList list = list(run(RunStop.patch("tree_falador"), RunStop.bank("catherby"),
 			RunStop.patch("herb_catherby"), RunStop.bank("seers_village"), RunStop.patch("tree_varrock"),
 			RunStop.patch("fruit_tree_catherby")), crops());
 
@@ -37,7 +37,7 @@ public class ShoppingListTest
 	@Test
 	public void teleportsThatAreUsedUpCountIncludingToBanks()
 	{
-		ShoppingList list = ShoppingList.of(run(RunStop.patch("herb_catherby").withTeleport("camelot_teleport"),
+		ShoppingList list = list(run(RunStop.patch("herb_catherby").withTeleport("camelot_teleport"),
 			RunStop.bank("catherby").withTeleport("catherby_tablet"),
 			RunStop.patch("herb_falador").withTeleport("catherby_tablet"),
 			RunStop.patch("herb_farming_guild").withTeleport("skills_necklace_farming_guild")), crops());
@@ -51,7 +51,7 @@ public class ShoppingListTest
 	{
 		CropSetup setup = crops();
 		setup.setCompost(Compost.BOTTOMLESS);
-		ShoppingList list = ShoppingList.of(run(RunStop.patch("herb_catherby")), setup);
+		ShoppingList list = list(run(RunStop.patch("herb_catherby")), setup);
 
 		assertTrue(list.items(ShoppingList.Group.OTHER).isEmpty());
 	}
@@ -61,7 +61,7 @@ public class ShoppingListTest
 	{
 		CropSetup setup = crops();
 		setup.choice(PatchType.TREE).setProtect(false);
-		ShoppingList list = ShoppingList.of(run(RunStop.patch("tree_falador")), setup);
+		ShoppingList list = list(run(RunStop.patch("tree_falador")), setup);
 
 		assertTrue(list.items(ShoppingList.Group.PAYMENTS).isEmpty());
 		assertEquals(Collections.singletonList("1 Ultracompost"), lines(list, ShoppingList.Group.OTHER));
@@ -70,17 +70,17 @@ public class ShoppingListTest
 	@Test
 	public void aTypeWithNoCropChosenIsFlagged()
 	{
-		ShoppingList list = ShoppingList.of(run(RunStop.patch("calquat_kastori")), crops());
+		ShoppingList list = list(run(RunStop.patch("calquat_kastori")), crops());
 
 		assertTrue(list.isEmpty());
 		assertEquals(Collections.singleton(PatchType.CALQUAT), list.getMissingCrops());
-		assertTrue(ShoppingList.of(run(), crops()).getMissingCrops().isEmpty());
+		assertTrue(list(run(), crops()).getMissingCrops().isEmpty());
 	}
 
 	@Test
 	public void countsWhatTheyHave()
 	{
-		ShoppingList list = ShoppingList.of(run(RunStop.patch("herb_catherby").withTeleport("camelot_teleport")), crops());
+		ShoppingList list = list(run(RunStop.patch("herb_catherby").withTeleport("camelot_teleport")), crops());
 		LoadoutItem air = list.items(ShoppingList.Group.OTHER).get(1);
 		assertEquals("Air rune", air.getName());
 		Map<Integer, Integer> stock = new HashMap<>();
@@ -93,6 +93,46 @@ public class ShoppingListTest
 			ShoppingList.have(air, stock, Collections.emptyMap()));
 		assertEquals(5, ShoppingList.have(air, stock, Collections.singletonMap(ItemID.STAFF_OF_AIR, 1)));
 		assertFalse(list.isEmpty());
+	}
+
+	@Test
+	public void leavesOutPatchesWithNothingToDo()
+	{
+		ShoppingList list = ShoppingList.of(run(RunStop.patch("tree_falador").withTeleport("falador_tablet"),
+			RunStop.patch("tree_varrock").withTeleport("varrock_tablet"),
+			RunStop.bank("catherby").withTeleport("catherby_tablet"),
+			RunStop.patch("herb_catherby").withTeleport("camelot_tablet"),
+			RunStop.patch("calquat_kastori")), crops(), patch -> patch.getKey().equals("tree_falador")
+			? LoadoutPlanner.Visit.FULL : LoadoutPlanner.Visit.SKIP);
+
+		assertEquals(Collections.singletonList("1 Magic sapling"), lines(list, ShoppingList.Group.PLANT));
+		assertEquals(Collections.singletonList("25 Coconut"), lines(list, ShoppingList.Group.PAYMENTS));
+		assertEquals("nor the bank before them", Collections.singletonList("1 Falador tablet"),
+			lines(list, ShoppingList.Group.OTHER));
+		assertTrue("a growing calquat needs no crop chosen", list.getMissingCrops().isEmpty());
+	}
+
+	@Test
+	public void aTreeOnlyToBePaidForNeedsItsPaymentAndTeleport()
+	{
+		ShoppingList list = ShoppingList.of(run(RunStop.patch("tree_falador").withTeleport("falador_tablet")), crops(),
+			patch -> LoadoutPlanner.Visit.PROTECT_ONLY);
+
+		assertTrue(list.items(ShoppingList.Group.PLANT).isEmpty());
+		assertEquals(Collections.singletonList("25 Coconut"), lines(list, ShoppingList.Group.PAYMENTS));
+		assertEquals(Collections.singletonList("1 Falador tablet"), lines(list, ShoppingList.Group.OTHER));
+	}
+
+	@Test
+	public void nothingToBuyWhenEverythingsGrowing()
+	{
+		assertTrue(ShoppingList.of(run(RunStop.patch("tree_falador")), crops(), patch -> LoadoutPlanner.Visit.SKIP)
+			.isEmpty());
+	}
+
+	private static ShoppingList list(RunProfile run, CropSetup setup)
+	{
+		return ShoppingList.of(run, setup, patch -> LoadoutPlanner.Visit.FULL);
 	}
 
 	private static List<String> lines(ShoppingList list, ShoppingList.Group group)

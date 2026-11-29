@@ -8,6 +8,7 @@ import com.patchpilot.data.PatchLocation;
 import com.patchpilot.data.PatchType;
 import com.patchpilot.plan.LoadoutItem;
 import com.patchpilot.plan.LoadoutPlanner;
+import com.patchpilot.plan.ShoppingList;
 import com.patchpilot.plan.Leg;
 import com.patchpilot.plan.Task;
 import com.patchpilot.setup.CropSetup;
@@ -435,6 +436,46 @@ public class RunGuideTest
 
 		guide.next();
 		assertEquals(2, guide.progress().getStop());
+	}
+
+	@Test
+	public void theShoppingListFollowsThePatches()
+	{
+		RunProfile trees = trees();
+		growing("tree_lumbridge", Plant.MAGIC);
+		assertEquals("only to pay for", 0, bought(trees, ShoppingList.Group.PLANT, "Lumbridge tablet"));
+		assertEquals(1, bought(trees, ShoppingList.Group.PLANT, "Magic sapling"));
+		assertEquals(50, bought(trees, ShoppingList.Group.PAYMENTS, "Coconut"));
+
+		paidFor.add("tree_lumbridge");
+		assertEquals(25, bought(trees, ShoppingList.Group.PAYMENTS, "Coconut"));
+		growing("tree_falador", Plant.YEW);
+		assertTrue(guide.shoppingList(trees).isEmpty());
+	}
+
+	@Test
+	public void theShoppingListOfTheRunUnderWayLeavesOutWhatsPlanted()
+	{
+		RunProfile trees = trees();
+		guide.restore(new RunProgress(trees.getId(), 0));
+		guide.tasksDone("tree_lumbridge", EnumSet.of(Task.PLANT, Task.PROTECT));
+
+		assertEquals(1, bought(trees, ShoppingList.Group.PLANT, "Magic sapling"));
+		assertEquals(trees, guide.shoppingRun());
+		guide.setShoppingRun(herbs.getId());
+		assertEquals(herbs, guide.shoppingRun());
+	}
+
+	private int bought(RunProfile run, ShoppingList.Group group, String name)
+	{
+		for (LoadoutItem item : guide.shoppingList(run).items(group))
+		{
+			if (item.getName().equals(name))
+			{
+				return item.getQuantity();
+			}
+		}
+		return 0;
 	}
 
 	private RunProfile trees()

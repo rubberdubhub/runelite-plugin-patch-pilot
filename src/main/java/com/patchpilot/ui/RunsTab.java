@@ -83,7 +83,7 @@ class RunsTab extends JPanel
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 		guide.onChange(() -> SwingUtilities.invokeLater(this::guideChanged));
-		guide.onStockChange(() -> SwingUtilities.invokeLater(this::stockChanged));
+		guide.onStockChange(() -> SwingUtilities.invokeLater(this::refreshOpenRun));
 		reload();
 	}
 
@@ -109,14 +109,6 @@ class RunsTab extends JPanel
 			showRun();
 		}
 		else if (showing == Showing.LIST)
-		{
-			refreshList();
-		}
-	}
-
-	private void stockChanged()
-	{
-		if (showing == Showing.LIST && expandedId != null)
 		{
 			refreshList();
 		}
@@ -195,6 +187,18 @@ class RunsTab extends JPanel
 		if (showing == Showing.RUN)
 		{
 			showRun();
+		}
+		else
+		{
+			refreshOpenRun();
+		}
+	}
+
+	void refreshOpenRun()
+	{
+		if (showing == Showing.LIST && expandedId != null)
+		{
+			refreshList();
 		}
 	}
 
@@ -438,6 +442,7 @@ class RunsTab extends JPanel
 	private void show(Showing kind, Supplier<JComponent> makeView, boolean toTop)
 	{
 		showing = kind;
+		guide.setShoppingRun(kind == Showing.RUN ? null : expandedId);
 		current = makeView;
 		crops = loadCrops.get();
 		JComponent view = makeView.get();

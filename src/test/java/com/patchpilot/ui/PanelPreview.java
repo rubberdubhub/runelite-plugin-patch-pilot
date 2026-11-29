@@ -234,6 +234,7 @@ public class PanelPreview
 		save(sidebar(runsList()), new File(out, "runs.png"));
 		save(sidebar(runsOpen(false, new HashSet<>())), new File(out, "runs-open.png"));
 		save(sidebar(runsOpen(true, new HashSet<>())), new File(out, "runs-open-bank.png"));
+		save(sidebar(runsNothingToBuy()), new File(out, "runs-open-nothing.png"));
 		save(sidebar(runsOpen(true, new HashSet<>(Arrays.asList("PLANT", "PAYMENTS", "OTHER")))),
 			new File(out, "runs-open-folded.png"));
 		save(sidebar(new RunsTab(SavedRuns::new, r ->
@@ -436,6 +437,23 @@ public class PanelPreview
 		{
 		});
 		tab.toggle(all.getId());
+		return tab;
+	}
+
+	private static JComponent runsNothingToBuy()
+	{
+		SavedRuns runs = sampleRuns();
+		RunProfile growing = runs.create("All growing");
+		for (PatchLocation patch : PatchCatalog.all())
+		{
+			if (STATUSES.status(patch).getKind() == PatchStatus.Kind.GROWING
+				&& (patch.getType() == PatchType.HERB || STATUSES.isProtected(patch)))
+			{
+				growing.add(RunStop.patch(patch.getKey()));
+			}
+		}
+		RunsTab tab = runsTab(runs);
+		tab.toggle(growing.getId());
 		return tab;
 	}
 

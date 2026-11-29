@@ -107,6 +107,7 @@ public class PatchPilotPanel extends PluginPanel
 		{
 			statusTab.refresh();
 		}
+		runsTab.refreshOpenRun();
 	}
 
 	public void stop()

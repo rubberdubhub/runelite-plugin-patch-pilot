@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -46,21 +47,47 @@ public final class ShoppingList
 		}
 	}
 
-	public static ShoppingList of(RunProfile run, CropSetup setup)
+	public static ShoppingList of(RunProfile run, CropSetup setup, Function<PatchLocation, LoadoutPlanner.Visit> visits)
 	{
 		ShoppingList list = new ShoppingList();
-		for (RunStop stop : run.getStops())
+		List<RunStop> stops = run.getStops();
+		for (RunStop stop : stops)
 		{
 			if (stop.patch() != null)
 			{
-				list.addPatch(stop.patch(), setup);
+				list.addPatch(stop.patch(), setup, visits.apply(stop.patch()));
 			}
 		}
-		for (RunStop stop : run.getStops())
+		for (int i = 0; i < stops.size(); i++)
 		{
-			list.addTeleport(stop.teleport());
+			if (!isSkipped(stops, i, visits))
+			{
+				list.addTeleport(stops.get(i).teleport());
+			}
 		}
 		return list;
+	}
+
+	private static boolean isSkipped(List<RunStop> stops, int index,
+		Function<PatchLocation, LoadoutPlanner.Visit> visits)
+	{
+		if (stops.get(index).patch() != null)
+		{
+			return visits.apply(stops.get(index).patch()) == LoadoutPlanner.Visit.SKIP;
+		}
+		boolean patches = false;
+		for (int i = index + 1; i < stops.size() && !stops.get(i).isBank(); i++)
+		{
+			if (stops.get(i).patch() != null)
+			{
+				if (visits.apply(stops.get(i).patch()) != LoadoutPlanner.Visit.SKIP)
+				{
+					return false;
+				}
+				patches = true;
+			}
+		}
+		return patches;
 	}
 
 	public List<LoadoutItem> items(Group group)
@@ -90,8 +117,12 @@ public final class ShoppingList
 		return count;
 	}
 
-	private void addPatch(PatchLocation patch, CropSetup setup)
+	private void addPatch(PatchLocation patch, CropSetup setup, LoadoutPlanner.Visit visit)
 	{
+		if (visit == LoadoutPlanner.Visit.SKIP)
+		{
+			return;
+		}
 		PatchType type = patch.getType();
 		Crop crop = setup.crop(type);
 		if (crop == null)
@@ -99,14 +130,22 @@ public final class ShoppingList
 			missingCrops.add(type);
 			return;
 		}
-		add(Group.PLANT, crop.getItemId(), crop.getItemName(), LoadoutPlanner.planted(type), Collections.emptySet(),
-			Collections.emptySet());
+		if (visit == LoadoutPlanner.Visit.FULL)
+		{
+			addPlanting(type, crop, setup);
+		}
 		if (setup.protects(type))
 		{
 			Payment payment = crop.getPayment();
 			add(Group.PAYMENTS, payment.getItemId(), payment.getItemName(), payment.getQuantity(),
 				Collections.emptySet(), Collections.emptySet());
 		}
+	}
+
+	private void addPlanting(PatchType type, Crop crop, CropSetup setup)
+	{
+		add(Group.PLANT, crop.getItemId(), crop.getItemName(), LoadoutPlanner.planted(type), Collections.emptySet(),
+			Collections.emptySet());
 		Compost compost = setup.compost();
 		if (setup.composts(type) && !compost.isReusable())
 		{

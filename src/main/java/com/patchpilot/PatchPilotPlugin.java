@@ -4,6 +4,7 @@ import com.google.inject.Provides;
 import com.patchpilot.guide.BankFilter;
 import com.patchpilot.guide.BankHelper;
 import com.patchpilot.guide.BankItemsOverlay;
+import com.patchpilot.guide.ExchangeHelper;
 import com.patchpilot.guide.FactsWatcher;
 import com.patchpilot.guide.Gardeners;
 import com.patchpilot.guide.GuideOverlay;
@@ -14,6 +15,7 @@ import com.patchpilot.guide.PatchObjects;
 import com.patchpilot.guide.ProgressWatcher;
 import com.patchpilot.guide.RunGuide;
 import com.patchpilot.guide.StatusOverlay;
+import com.patchpilot.guide.StockWatcher;
 import com.patchpilot.setup.RunProgress;
 import com.patchpilot.setup.SetupStore;
 import com.patchpilot.status.TimeTrackingStatus;
@@ -108,6 +110,12 @@ public class PatchPilotPlugin extends Plugin
 	private BankHelper bankHelper;
 
 	@Inject
+	private StockWatcher stockWatcher;
+
+	@Inject
+	private ExchangeHelper exchangeHelper;
+
+	@Inject
 	private BankItemsOverlay bankItemsOverlay;
 
 	private RunGuide guide;
@@ -137,6 +145,10 @@ public class PatchPilotPlugin extends Plugin
 		bankFilter.start(guide);
 		eventBus.register(bankHelper);
 		bankHelper.start(guide);
+		eventBus.register(stockWatcher);
+		stockWatcher.start(guide);
+		eventBus.register(exchangeHelper);
+		exchangeHelper.start(guide);
 		overlayManager.add(guideOverlay);
 		overlayManager.add(minimapArrowOverlay);
 		overlayManager.add(statusOverlay);
@@ -176,6 +188,10 @@ public class PatchPilotPlugin extends Plugin
 		bankFilter.stop();
 		eventBus.unregister(bankHelper);
 		bankHelper.stop();
+		eventBus.unregister(stockWatcher);
+		stockWatcher.stop();
+		eventBus.unregister(exchangeHelper);
+		exchangeHelper.stop();
 		eventBus.unregister(patchObjects);
 		patchObjects.clear();
 		eventBus.unregister(gardeners);

@@ -543,6 +543,135 @@ public class LoadoutPlannerTest
 	}
 
 	@Test
+	public void notedPaymentsForTheNextLegsComeFromTheStart()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("tree_falador", "tree_lumbridge", "bank:catherby", "tree_varrock",
+			"tree_taverley", "tree_gnome_stronghold", "bank:seers_village", "tree_farming_guild"), crops());
+
+		assertEquals(150, item(legs.get(0), "Coconut").getQuantity());
+		assertEquals(1, item(legs.get(0), "Coconut").slots());
+		assertEquals("what's carried on from here", 100, item(legs.get(1), "Coconut").getQuantity());
+		assertEquals(25, item(legs.get(2), "Coconut").getQuantity());
+		assertEquals("saplings take a slot each", 2, item(legs.get(0), "Magic sapling").getQuantity());
+		assertEquals(1200, item(legs.get(0), "Coins").getQuantity());
+		assertEquals(800, item(legs.get(1), "Coins").getQuantity());
+		assertEquals(200, item(legs.get(2), "Coins").getQuantity());
+	}
+
+	@Test
+	public void seedsAndTabletsForTheNextLegsComeFromTheStartButNotBuckets()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("herb_catherby catherby_tablet", "bank:seers_village",
+			"herb_falador falador_tablet", "herb_ardougne catherby_tablet"), crops());
+
+		assertEquals(3, item(legs.get(0), "Ranarr seed").getQuantity());
+		assertEquals(2, item(legs.get(0), "Catherby tablet").getQuantity());
+		assertNull("not a stack the first leg has", item(legs.get(0), "Falador tablet"));
+		assertEquals(1, item(legs.get(0), "Ultracompost").getQuantity());
+		assertEquals(1, item(legs.get(0), "Spade").getQuantity());
+		assertEquals(2, item(legs.get(1), "Ultracompost").getQuantity());
+	}
+
+	@Test
+	public void keptTeleportItemsAndThePairedCloakAreOneHoweverManyLegs()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("herb_farming_guild fairy_ring_cir_south_of_mount_karuulm",
+			"tree_farming_guild skills_necklace_farming_guild", "bank:seers_village",
+			"allotment_farming_guild_north fairy_ring_cir_south_of_mount_karuulm",
+			"fruit_tree_farming_guild skills_necklace_farming_guild"), crops());
+
+		for (Leg leg : legs)
+		{
+			assertEquals(1, item(leg, "Ardougne cloak").getQuantity());
+			assertEquals(1, item(leg, "Skills necklace").getQuantity());
+		}
+	}
+
+	@Test
+	public void runesForTheNextLegsComeFromTheStart()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("herb_catherby camelot_teleport", "bank:seers_village",
+			"herb_falador camelot_teleport"), crops());
+
+		assertEquals(10, item(legs.get(0), "Air rune").getQuantity());
+		assertEquals(LoadoutItem.Place.RUNE_POUCH, item(legs.get(0), "Air rune").getPlace());
+		assertEquals(5, item(legs.get(1), "Air rune").getQuantity());
+		assertEquals(2, item(legs.get(0), "Law rune").getQuantity());
+	}
+
+	@Test
+	public void theApeAtollTeleportsBananaIsCarriedLooseAndDoesntStack()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("herb_catherby ape_atoll_teleport", "herb_ardougne ape_atoll_teleport",
+			"bank:seers_village", "herb_falador ape_atoll_teleport"), crops());
+
+		LoadoutItem banana = item(legs.get(0), "Banana");
+		assertEquals(LoadoutItem.Place.INVENTORY, banana.getPlace());
+		assertEquals("not the next leg's as well", 2, banana.getQuantity());
+		assertEquals(2, banana.slots());
+		assertEquals(6, item(legs.get(0), "Law rune").getQuantity());
+	}
+
+	@Test
+	public void paymentsArentBroughtForwardToALegThatUsesNone()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("herb_catherby", "bank:catherby", "tree_falador"), crops());
+		assertNull(item(legs.get(0), "Coconut"));
+		assertEquals(25, item(legs.get(1), "Coconut").getQuantity());
+
+		legs = LoadoutPlanner.plan(run("tree_lumbridge", "bank:catherby", "herb_catherby", "bank:seers_village",
+			"tree_falador"), crops());
+		assertEquals("they'd take a slot on the herb leg", 25, item(legs.get(0), "Coconut").getQuantity());
+		assertNull(item(legs.get(1), "Coconut"));
+		assertEquals(25, item(legs.get(2), "Coconut").getQuantity());
+
+		CropSetup yews = crops();
+		yews.choice(PatchType.TREE).setCrop("yew");
+		legs = LoadoutPlanner.plan(run("tree_lumbridge", "bank:catherby", "fruit_tree_catherby"), yews);
+		assertNull("another payment isn't a stack to add to", item(legs.get(0), "Coconut"));
+	}
+
+	@Test
+	public void differentTreesPaidForWithTheSameThingShareItsNotes()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("fruit_tree_catherby", "bank:catherby", "tree_falador"), crops());
+		assertEquals("15 for the dragonfruit and 25 for the magic", 40, item(legs.get(0), "Coconut").getQuantity());
+	}
+
+	@Test
+	public void aLegWithNothingReadyIsLeftOutOfTheOnesAroundIt()
+	{
+		RunProfile run = run("tree_lumbridge", "bank:catherby catherby_tablet", "herb_catherby",
+			"bank:seers_village camelot_tablet", "tree_falador");
+		List<Leg> legs = LoadoutPlanner.plan(run, crops(), patch -> patch.getType() == PatchType.HERB
+			? LoadoutPlanner.Visit.SKIP : LoadoutPlanner.Visit.FULL);
+
+		assertEquals(3, legs.size());
+		assertEquals("nothing's in the way of the last leg's", 50, item(legs.get(0), "Coconut").getQuantity());
+		assertNull("that bank's skipped", item(legs.get(0), "Catherby tablet"));
+		assertEquals("so this is the next one", 1, item(legs.get(0), "Camelot tablet").getQuantity());
+		assertEquals(25, item(legs.get(2), "Coconut").getQuantity());
+	}
+
+	@Test
+	public void theLastBankNeedsNoTeleportWhenNothingAfterItIsReady()
+	{
+		RunProfile run = run("tree_lumbridge", "bank:catherby catherby_tablet", "tree_falador");
+		List<Leg> legs = LoadoutPlanner.plan(run, crops(), patch -> patch.getKey().equals("tree_falador")
+			? LoadoutPlanner.Visit.SKIP : LoadoutPlanner.Visit.FULL);
+
+		assertNull(item(legs.get(0), "Catherby tablet"));
+		assertEquals(25, item(legs.get(0), "Coconut").getQuantity());
+	}
+
+	@Test
+	public void aBankWithNoPatchesAfterItKeepsItsTeleport()
+	{
+		List<Leg> legs = LoadoutPlanner.plan(run("tree_lumbridge", "bank:catherby catherby_tablet"), crops());
+		assertEquals(1, item(legs.get(0), "Catherby tablet").getQuantity());
+	}
+
+	@Test
 	public void aStopTakesNoTeleportUntilOneIsChosen()
 	{
 		RunProfile run = new SavedRuns().create("Choosing");

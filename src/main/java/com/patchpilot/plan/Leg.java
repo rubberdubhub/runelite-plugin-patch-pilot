@@ -20,6 +20,11 @@ public class Leg
 	double xpBonus;
 	boolean farmingCapeWorn;
 
+	Leg withLoadout(List<LoadoutItem> newLoadout)
+	{
+		return new Leg(stopIndex, bank, patches, newLoadout, missingCrops, xpBonus, farmingCapeWorn);
+	}
+
 	public boolean atStart()
 	{
 		return stopIndex < 0;

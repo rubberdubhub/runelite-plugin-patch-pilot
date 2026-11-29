@@ -289,6 +289,64 @@ public class RunGuideTest
 	}
 
 	@Test
+	public void aMiddleBankIsSkippedAndTheLastOneKept()
+	{
+		RunProfile run = runs.create("Three legs");
+		run.add(RunStop.patch("herb_catherby"));
+		run.add(RunStop.bank("seers_village"));
+		run.add(RunStop.patch("herb_falador"));
+		run.add(RunStop.patch("herb_ardougne"));
+		run.add(RunStop.bank("catherby"));
+		run.add(RunStop.patch("herb_hosidius"));
+		growing("herb_falador", Plant.RANARR);
+		growing("herb_ardougne", Plant.RANARR);
+		guide.restore(new RunProgress(run.getId(), 0));
+
+		guide.tasksDone("herb_catherby", EnumSet.of(Task.PLANT));
+		assertEquals(4, guide.progress().getStop());
+	}
+
+	@Test
+	public void aBankIsKeptWhileOneOfItsPatchesIsReady()
+	{
+		herbs.add(RunStop.patch("herb_ardougne"));
+		growing("herb_falador", Plant.RANARR);
+		guide.restore(new RunProgress(herbs.getId(), 0));
+
+		guide.tasksDone("herb_catherby", EnumSet.of(Task.PLANT));
+		assertEquals(1, guide.progress().getStop());
+	}
+
+	@Test
+	public void aRunThatStartsAtABankWithNothingToFetchSkipsIt()
+	{
+		RunProfile run = runs.create("Bank first");
+		run.add(RunStop.bank("seers_village"));
+		run.add(RunStop.patch("herb_falador"));
+		run.add(RunStop.bank("catherby"));
+		run.add(RunStop.patch("herb_ardougne"));
+		growing("herb_falador", Plant.RANARR);
+
+		guide.start(run.getId());
+		assertEquals(2, guide.progress().getStop());
+	}
+
+	@Test
+	public void paymentsBroughtForwardCountAtTheNextBank()
+	{
+		crops.choice(PatchType.TREE).setCrop("magic");
+		RunProfile run = runs.create("Trees with a bank");
+		run.add(RunStop.patch("tree_lumbridge"));
+		run.add(RunStop.bank("seers_village"));
+		run.add(RunStop.patch("tree_falador"));
+		guide.start(run.getId());
+		assertEquals(50, quantity(guide.loadoutFor(RunProgress.START), "Coconut"));
+
+		guide.restore(new RunProgress(run.getId(), 1));
+		assertEquals(25, quantity(guide.loadoutFor(1), "Coconut"));
+	}
+
+	@Test
 	public void startingARunWithEveryPatchGrowingEndsIt()
 	{
 		growing("herb_catherby", Plant.RANARR);

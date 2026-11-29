@@ -81,6 +81,14 @@ public class RunGuide
 		RunProgress started = new RunProgress(runId, firstStep(found));
 		started.setStartedAt(Instant.now().getEpochSecond());
 		set(started, true);
+		RunProgress now = progress;
+		RunProfile current = run;
+		if (now != null && current != null && now.getStop() >= 0
+			&& isSkipped(current, now.getStop(), now, loadCrops.get()))
+		{
+			next();
+			return;
+		}
 		checkLoadout();
 	}
 

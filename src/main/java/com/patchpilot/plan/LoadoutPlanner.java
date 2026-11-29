@@ -19,6 +19,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,54 +60,106 @@ public final class LoadoutPlanner
 
 	public static List<Leg> plan(RunProfile run, CropSetup setup, Function<PatchLocation, Visit> visits)
 	{
-		List<Leg> legs = new ArrayList<>();
-		int startIndex = -1;
-		Bank bank = null;
-		List<PatchLocation> patches = new ArrayList<>();
-		Set<PatchLocation> protectOnly = new HashSet<>();
-		List<Teleport> teleports = new ArrayList<>();
+		List<Section> sections = new ArrayList<>();
+		Section section = new Section(-1, null, null);
+		sections.add(section);
 		List<RunStop> stops = run.getStops();
 		for (int i = 0; i < stops.size(); i++)
 		{
 			RunStop stop = stops.get(i);
 			if (stop.isBank())
 			{
-				legs.add(leg(startIndex, bank, patches, protectOnly, teleports, stop.teleport(), setup));
-				startIndex = i;
-				bank = stop.bank();
-				patches = new ArrayList<>();
-				protectOnly = new HashSet<>();
-				teleports = new ArrayList<>();
+				section = new Section(i, stop.bank(), stop.teleport());
+				sections.add(section);
 			}
 			else if (stop.patch() != null)
 			{
 				Visit visit = visits.apply(stop.patch());
 				if (visit == Visit.SKIP)
 				{
+					section.skips = true;
 					continue;
 				}
-				patches.add(stop.patch());
-				teleports.add(stop.teleport());
+				section.patches.add(stop.patch());
+				section.teleports.add(stop.teleport());
 				if (visit == Visit.PROTECT_ONLY)
 				{
-					protectOnly.add(stop.patch());
+					section.protectOnly.add(stop.patch());
 				}
 			}
 		}
-		legs.add(leg(startIndex, bank, patches, protectOnly, teleports, null, setup));
+
+		LinkedList<Leg> legs = new LinkedList<>();
+		Section next = null;
+		Leg nextLeg = null;
+		for (int i = sections.size() - 1; i >= 0; i--)
+		{
+			section = sections.get(i);
+			Leg leg = leg(section, next == null ? null : next.teleport, setup);
+			if (!section.isSkipped())
+			{
+				leg = nextLeg == null ? leg : leg.withLoadout(carryingStacks(leg, nextLeg));
+				next = section;
+				nextLeg = leg;
+			}
+			legs.addFirst(leg);
+		}
 		return legs;
 	}
 
-	private static Leg leg(int stopIndex, @Nullable Bank bank, List<PatchLocation> patches,
-		Set<PatchLocation> protectOnly, List<Teleport> teleports, @Nullable Teleport toBank, CropSetup setup)
+	private static List<LoadoutItem> carryingStacks(Leg leg, Leg next)
 	{
+		List<LoadoutItem> loadout = new ArrayList<>();
+		for (LoadoutItem item : leg.getLoadout())
+		{
+			int later = 0;
+			for (LoadoutItem other : next.getLoadout())
+			{
+				if (item.isStacks() && other.isStacks() && other.getItemId() == item.getItemId())
+				{
+					later = other.getQuantity();
+				}
+			}
+			loadout.add(item.withQuantity(item.getQuantity() + later));
+		}
+		return Collections.unmodifiableList(loadout);
+	}
+
+	private static final class Section
+	{
+		private final int stopIndex;
+		@Nullable
+		private final Bank bank;
+		@Nullable
+		private final Teleport teleport;
+		private final List<PatchLocation> patches = new ArrayList<>();
+		private final Set<PatchLocation> protectOnly = new HashSet<>();
+		private final List<Teleport> teleports = new ArrayList<>();
+		private boolean skips;
+
+		private Section(int stopIndex, @Nullable Bank bank, @Nullable Teleport teleport)
+		{
+			this.stopIndex = stopIndex;
+			this.bank = bank;
+			this.teleport = teleport;
+		}
+
+		private boolean isSkipped()
+		{
+			return skips && patches.isEmpty();
+		}
+	}
+
+	private static Leg leg(Section section, @Nullable Teleport toBank, CropSetup setup)
+	{
+		List<PatchLocation> patches = section.patches;
 		Map<Integer, LoadoutItem> loadout = new LinkedHashMap<>();
 		Set<PatchType> missing = EnumSet.noneOf(PatchType.class);
 		List<PatchLocation> worked = new ArrayList<>();
 		List<PatchLocation> planted = new ArrayList<>();
 		for (PatchLocation patch : patches)
 		{
-			if (protectOnly.contains(patch))
+			if (section.protectOnly.contains(patch))
 			{
 				continue;
 			}
@@ -173,7 +226,7 @@ public final class LoadoutPlanner
 		Set<Integer> carried = setup.uses(Gear.FARMING_CAPE) && helps(Gear.FARMING_CAPE, worked, setup)
 			? ARDOUGNE_CLOAKS : NONE;
 		boolean staff = takesStaff(toBank);
-		for (Teleport teleport : teleports)
+		for (Teleport teleport : section.teleports)
 		{
 			teleport(loadout, setup, teleport, worn, pouched, carried);
 			staff |= takesStaff(teleport);
@@ -228,7 +281,7 @@ public final class LoadoutPlanner
 			}
 		}
 
-		return new Leg(stopIndex, bank, Collections.unmodifiableList(new ArrayList<>(patches)),
+		return new Leg(section.stopIndex, section.bank, Collections.unmodifiableList(new ArrayList<>(patches)),
 			Collections.unmodifiableList(new ArrayList<>(loadout.values())), Collections.unmodifiableSet(missing),
 			xpBonus, capeWorn);
 	}
@@ -361,16 +414,18 @@ public final class LoadoutPlanner
 			switch (teleport.getKind())
 			{
 				case TABLET:
-					add(loadout, need, need.getQuantity(), LoadoutItem.Place.INVENTORY);
+					add(loadout, need, need.getQuantity(), true, LoadoutItem.Place.INVENTORY);
 					break;
 				case SPELL:
-					boolean fits = pouch && (pouched.contains(need.getItemId())
+					boolean rune = need.getItemId() != ItemID.BANANA;
+					boolean fits = pouch && rune && (pouched.contains(need.getItemId())
 						|| pouched.size() < setup.facts().pouchRuneKinds());
 					if (fits)
 					{
 						pouched.add(need.getItemId());
 					}
-					add(loadout, need, need.getQuantity(), fits ? LoadoutItem.Place.RUNE_POUCH : LoadoutItem.Place.INVENTORY);
+					add(loadout, need, need.getQuantity(), rune,
+						fits ? LoadoutItem.Place.RUNE_POUCH : LoadoutItem.Place.INVENTORY);
 					break;
 				case ITEM:
 				case WORN:
@@ -379,7 +434,7 @@ public final class LoadoutPlanner
 						String slot = teleport.getWornSlot();
 						boolean wears = teleport.getKind() == Teleport.Kind.WORN && !carried.contains(need.getItemId())
 							&& (slot == null || worn.add(slot));
-						add(loadout, need, need.getQuantity(), wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
+						add(loadout, need, need.getQuantity(), false, wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
 					}
 					LoadoutItem kept = loadout.get(need.getItemId());
 					loadout.put(need.getItemId(), kept.withUses(kept.getUses() + 1));
@@ -407,7 +462,7 @@ public final class LoadoutPlanner
 		Teleport.Need cloak = CLOAK_TO_FAIRY_RING.getNeeds().get(0);
 		String slot = CLOAK_TO_FAIRY_RING.getWornSlot();
 		boolean wears = !carried.contains(cloak.getItemId()) && (slot == null || worn.add(slot));
-		add(loadout, cloak, 1, wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
+		add(loadout, cloak, 1, false, wears ? LoadoutItem.Place.WORN : LoadoutItem.Place.INVENTORY);
 	}
 
 	private static Set<Integer> ardougneCloaks()
@@ -418,9 +473,10 @@ public final class LoadoutPlanner
 		return Collections.unmodifiableSet(ids);
 	}
 
-	private static void add(Map<Integer, LoadoutItem> loadout, Teleport.Need need, int quantity, LoadoutItem.Place place)
+	private static void add(Map<Integer, LoadoutItem> loadout, Teleport.Need need, int quantity, boolean stacks,
+		LoadoutItem.Place place)
 	{
-		add(loadout, need.getItemId(), need.getName(), quantity, true, false, need.getAlsoCounts(), need.getSuppliedBy(),
+		add(loadout, need.getItemId(), need.getName(), quantity, stacks, false, need.getAlsoCounts(), need.getSuppliedBy(),
 			place);
 	}
 

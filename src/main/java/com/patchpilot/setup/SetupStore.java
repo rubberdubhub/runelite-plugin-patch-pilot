@@ -22,6 +22,7 @@ public class SetupStore
 	static final String PROGRESS_KEY = "progress";
 	public static final String FACTS_KEY = "facts";
 	static final String CLOSED_STATUS_KEY = "statusClosed";
+	static final String FOLDED_SHOPPING_KEY = "shoppingFolded";
 	static final String UNREADABLE_SUFFIX = "Unreadable";
 
 	private final ConfigManager configManager;
@@ -87,18 +88,38 @@ public class SetupStore
 
 	public Set<String> loadClosedStatus()
 	{
-		String saved = configManager.getConfiguration(PatchPilotConfig.GROUP, CLOSED_STATUS_KEY);
-		Set<String> closed = new HashSet<>();
-		if (saved != null && !saved.isEmpty())
-		{
-			closed.addAll(Arrays.asList(saved.split(",")));
-		}
-		return closed;
+		return loadNames(CLOSED_STATUS_KEY);
 	}
 
 	public void saveClosedStatus(Set<String> closed)
 	{
-		configManager.setConfiguration(PatchPilotConfig.GROUP, CLOSED_STATUS_KEY, String.join(",", closed));
+		saveNames(CLOSED_STATUS_KEY, closed);
+	}
+
+	public Set<String> loadFoldedShopping()
+	{
+		return loadNames(FOLDED_SHOPPING_KEY);
+	}
+
+	public void saveFoldedShopping(Set<String> folded)
+	{
+		saveNames(FOLDED_SHOPPING_KEY, folded);
+	}
+
+	private Set<String> loadNames(String key)
+	{
+		String saved = configManager.getConfiguration(PatchPilotConfig.GROUP, key);
+		Set<String> names = new HashSet<>();
+		if (saved != null && !saved.isEmpty())
+		{
+			names.addAll(Arrays.asList(saved.split(",")));
+		}
+		return names;
+	}
+
+	private void saveNames(String key, Set<String> names)
+	{
+		configManager.setConfiguration(PatchPilotConfig.GROUP, key, String.join(",", names));
 	}
 
 	public PlayerFacts loadFacts()

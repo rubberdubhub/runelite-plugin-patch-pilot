@@ -39,7 +39,8 @@ public class PatchPilotPanel extends PluginPanel
 		GameIcons icons = new GameIcons(itemManager, spriteManager, clientThread, this);
 		cropsTab = new CropsTab(store::loadCropSetup, store::saveCropSetup, icons);
 		MaterialTab crops = new MaterialTab("Crops", tabs, cropsTab);
-		runsTab = new RunsTab(store::loadRuns, store::saveRuns, store::loadCropSetup, icons, guide, statuses);
+		runsTab = new RunsTab(store::loadRuns, store::saveRuns, store::loadCropSetup, icons, guide, statuses,
+			store::loadFoldedShopping, store::saveFoldedShopping);
 		MaterialTab runs = new MaterialTab("Runs", tabs, runsTab);
 		runs.setOnSelectEvent(() ->
 		{

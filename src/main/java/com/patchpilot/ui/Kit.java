@@ -72,7 +72,9 @@ final class Kit
 	static final int ROW_PADDING_X = 10;
 	static final int TEXT_ICON_RAISE = 1;
 	static final int CONTROL_HEIGHT = 28;
+	static final int ICON_BUTTON_SIZE = 22;
 	static final int TEXT_WIDTH = 140;
+	static final int NOTE_WIDTH = 144;
 
 	private Kit()
 	{
@@ -90,7 +92,7 @@ final class Kit
 
 	static JLabel note(String text)
 	{
-		JLabel label = label(html(text), SMALL, TEXT_DIM);
+		JLabel label = label(html(text, NOTE_WIDTH), SMALL, TEXT_DIM);
 		label.setBorder(new EmptyBorder(2, 0, 2, 0));
 		return label;
 	}
@@ -357,7 +359,7 @@ final class Kit
 		button.setToolTipText(tooltip);
 		button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		button.setFocusable(false);
-		button.setPreferredSize(new Dimension(22, 22));
+		button.setPreferredSize(new Dimension(ICON_BUTTON_SIZE, ICON_BUTTON_SIZE));
 		style(button, "arc: " + CONTROL_ARC
 			+ "; buttonType: borderless"
 			+ "; hoverBackground: " + hex(LIST)
@@ -458,7 +460,12 @@ final class Kit
 
 	static String html(String text)
 	{
-		return "<html><body style='width:" + TEXT_WIDTH + "px'>" + escape(text) + "</body></html>";
+		return html(text, TEXT_WIDTH);
+	}
+
+	private static String html(String text, int width)
+	{
+		return "<html><body style='width:" + width + "px'>" + escape(text) + "</body></html>";
 	}
 
 	private static JButton button(String text)

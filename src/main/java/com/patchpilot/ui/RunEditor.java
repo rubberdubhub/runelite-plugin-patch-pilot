@@ -9,7 +9,6 @@ import com.patchpilot.setup.RunStop;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,7 +27,6 @@ class RunEditor extends JPanel
 	private final JPanel stopArea = new JPanel();
 	private final JPanel loadoutArea = new JPanel();
 	private final ReorderList stopList;
-	private JButton startButton;
 	private int estimates;
 
 	RunEditor(RunsTab tab, RunProfile run, boolean renaming)
@@ -57,7 +55,7 @@ class RunEditor extends JPanel
 		removeAll();
 		add(header());
 		add(Box.createVerticalStrut(Kit.GAP_SMALL));
-		add(buttons());
+		add(addButton());
 		add(Box.createVerticalStrut(Kit.GAP_SMALL));
 		rebuildStops();
 		add(stopArea);
@@ -81,7 +79,7 @@ class RunEditor extends JPanel
 				renaming = false;
 				rebuild();
 			});
-			return Kit.viewHeader(tab::showList, field);
+			return Kit.viewHeader(this::back, field);
 		}
 		JButton rename = Kit.iconButton(KitIcons::pencil, "Rename");
 		rename.addActionListener(e ->
@@ -89,31 +87,33 @@ class RunEditor extends JPanel
 			renaming = true;
 			rebuild();
 		});
-		return Kit.viewHeader(tab::showList, run.getName(), rename);
+		return Kit.viewHeader(this::back, run.getName(), rename);
 	}
 
-	private JComponent buttons()
+	private void back()
 	{
-		boolean doing = tab.guide().isDoing(run.getId());
-		startButton = Kit.withIcon(Kit.primaryButton(doing ? "Resume" : "Start"), KitIcons.play(Kit.TEXT_BRIGHT));
-		startButton.addActionListener(e -> tab.startRun(run));
+		if (tab.guide().isDoing(run.getId()))
+		{
+			tab.showRun();
+		}
+		else
+		{
+			tab.showList();
+		}
+	}
+
+	private JComponent addButton()
+	{
 		JButton add = Kit.withIcon(Kit.secondaryButton("Add"), KitIcons.plus(Kit.TEXT));
 		add.addActionListener(e -> tab.showAddMenu(run.getId()));
-
-		JPanel row = new JPanel(new GridLayout(1, 2, Kit.GAP_SMALL, 0));
-		row.setOpaque(false);
-		row.setAlignmentX(LEFT_ALIGNMENT);
-		row.add(startButton);
-		row.add(add);
-		row.setMaximumSize(new Dimension(Integer.MAX_VALUE, Kit.CONTROL_HEIGHT));
-		return row;
+		add.setMaximumSize(new Dimension(Integer.MAX_VALUE, Kit.CONTROL_HEIGHT));
+		return add;
 	}
 
 	private void rebuildStops()
 	{
 		stopArea.removeAll();
 		List<RunStop> stops = run.getStops();
-		startButton.setEnabled(!stops.isEmpty());
 		if (!stops.isEmpty())
 		{
 			List<ListRow> rows = new ArrayList<>();

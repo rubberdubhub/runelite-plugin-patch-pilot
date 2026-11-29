@@ -232,9 +232,15 @@ public class PanelPreview
 		save(sidebar(header()), new File(out, "header.png"));
 		save(sidebar(cropsTab()), new File(out, "crops.png"));
 		save(sidebar(runsList()), new File(out, "runs.png"));
+		save(sidebar(runsOpen(false, new HashSet<>())), new File(out, "runs-open.png"));
+		save(sidebar(runsOpen(true, new HashSet<>())), new File(out, "runs-open-bank.png"));
+		save(sidebar(runsOpen(true, new HashSet<>(Arrays.asList("PLANT", "PAYMENTS", "OTHER")))),
+			new File(out, "runs-open-folded.png"));
 		save(sidebar(new RunsTab(SavedRuns::new, r ->
 		{
-		}, CropSetup::new, PLACEHOLDERS, guide(SavedRuns::new), STATUSES)), new File(out, "runs-empty.png"));
+		}, CropSetup::new, PLACEHOLDERS, guide(SavedRuns::new), STATUSES, HashSet::new, folded ->
+		{
+		})), new File(out, "runs-empty.png"));
 		save(sidebar(runEditor()), new File(out, "run-editor.png"));
 		save(sidebar(runEditorDragging()), new File(out, "run-editor-drag.png"));
 		save(sidebar(addMenu()), new File(out, "add-menu.png"));
@@ -327,7 +333,9 @@ public class PanelPreview
 	{
 		return new RunsTab(() -> runs, r ->
 		{
-		}, PanelPreview::sampleCrops, PLACEHOLDERS, guide(() -> runs), STATUSES);
+		}, PanelPreview::sampleCrops, PLACEHOLDERS, guide(() -> runs), STATUSES, HashSet::new, folded ->
+		{
+		});
 	}
 
 	private static RunGuide guide(java.util.function.Supplier<SavedRuns> runs)
@@ -355,7 +363,9 @@ public class PanelPreview
 		guide.setHeld(held);
 		return new RunsTab(() -> runs, r ->
 		{
-		}, PanelPreview::sampleCrops, PLACEHOLDERS, guide, RUN_STATUSES);
+		}, PanelPreview::sampleCrops, PLACEHOLDERS, guide, RUN_STATUSES, HashSet::new, folded ->
+		{
+		});
 	}
 
 	private static JComponent runViewStart()
@@ -397,7 +407,35 @@ public class PanelPreview
 		SavedRuns runs = sampleRuns();
 		RunsTab tab = runsTab(runs);
 		tab.startRename(runs.getRuns().get(2).getId());
-		hoverRow(tab, 1);
+		return tab;
+	}
+
+	private static JComponent runsOpen(boolean bankOpen, Set<String> folded)
+	{
+		SavedRuns runs = sampleRuns();
+		RunProfile all = runs.create("Everything");
+		for (PatchLocation patch : PatchCatalog.all())
+		{
+			all.add(RunStop.patch(patch.getKey()));
+		}
+		all.setTeleport(0, "ardougne_tablet");
+		all.setTeleport(1, "camelot_teleport");
+		all.setTeleport(2, "civitas_illa_fortis_tablet");
+		RunGuide guide = guide(() -> runs);
+		Map<Integer, Integer> stock = new HashMap<>();
+		stock.put(ItemID.RANARR_SEED, 400);
+		stock.put(ItemID.SNAPE_GRASS_SEED, 25);
+		stock.put(ItemID.PLANTPOT_MAGIC_TREE_SAPLING, 3);
+		stock.put(ItemID.COCONUT, 1_200);
+		stock.put(ItemID.BUCKET_ULTRACOMPOST, 12);
+		stock.put(ItemID.LAWRUNE, 90);
+		guide.setStock(bankOpen ? stock : null);
+		RunsTab tab = new RunsTab(() -> runs, r ->
+		{
+		}, PanelPreview::sampleCrops, PLACEHOLDERS, guide, STATUSES, () -> folded, f ->
+		{
+		});
+		tab.toggle(all.getId());
 		return tab;
 	}
 
@@ -448,7 +486,9 @@ public class PanelPreview
 		}
 		RunsTab tab = new RunsTab(() -> runs, r ->
 		{
-		}, () -> setup, PLACEHOLDERS, guide(() -> runs), STATUSES);
+		}, () -> setup, PLACEHOLDERS, guide(() -> runs), STATUSES, HashSet::new, folded ->
+		{
+		});
 		tab.showLeg(run.getId(), 0);
 		return tab;
 	}

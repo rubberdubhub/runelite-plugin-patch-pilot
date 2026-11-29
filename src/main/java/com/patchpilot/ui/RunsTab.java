@@ -20,6 +20,7 @@ import com.patchpilot.status.StatusSource;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
@@ -42,6 +43,8 @@ class RunsTab extends JPanel
 	private final IconSource icons;
 	private final RunGuide guide;
 	private final StatusSource statuses;
+	private final Supplier<Set<String>> loadFolded;
+	private final Consumer<Set<String>> saveFolded;
 	private SavedRuns runs;
 	private Showing showing = Showing.OTHER;
 	private int shownStep = Integer.MIN_VALUE;
@@ -53,6 +56,10 @@ class RunsTab extends JPanel
 	private Supplier<JComponent> current;
 	@Nullable
 	private String renamingId;
+	@Nullable
+	private String expandedId;
+	@Nullable
+	private String listedWhileDoing;
 
 	private enum Showing
 	{
@@ -62,7 +69,8 @@ class RunsTab extends JPanel
 	}
 
 	RunsTab(Supplier<SavedRuns> loadRuns, Consumer<SavedRuns> saveRuns, Supplier<CropSetup> loadCrops,
-		IconSource icons, RunGuide guide, StatusSource statuses)
+		IconSource icons, RunGuide guide, StatusSource statuses, Supplier<Set<String>> loadFolded,
+		Consumer<Set<String>> saveFolded)
 	{
 		this.loadRuns = loadRuns;
 		this.saveRuns = saveRuns;
@@ -70,9 +78,12 @@ class RunsTab extends JPanel
 		this.icons = icons;
 		this.guide = guide;
 		this.statuses = statuses;
+		this.loadFolded = loadFolded;
+		this.saveFolded = saveFolded;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 		guide.onChange(() -> SwingUtilities.invokeLater(this::guideChanged));
+		guide.onStockChange(() -> SwingUtilities.invokeLater(this::stockChanged));
 		reload();
 	}
 
@@ -91,14 +102,64 @@ class RunsTab extends JPanel
 
 	private void guideChanged()
 	{
-		if (showing == Showing.RUN || showing == Showing.LIST && guide.progress() != null)
+		RunProgress progress = guide.progress();
+		if (showing == Showing.RUN
+			|| showing == Showing.LIST && progress != null && !progress.getRunId().equals(listedWhileDoing))
 		{
 			showRun();
 		}
 		else if (showing == Showing.LIST)
 		{
-			showList();
+			refreshList();
 		}
+	}
+
+	private void stockChanged()
+	{
+		if (showing == Showing.LIST && expandedId != null)
+		{
+			refreshList();
+		}
+	}
+
+	private void refreshList()
+	{
+		if (renamingId == null)
+		{
+			show(Showing.LIST, this::listView, false);
+		}
+	}
+
+	void toggle(String runId)
+	{
+		expandedId = runId.equals(expandedId) ? null : runId;
+		renamingId = null;
+		JComponent[] opened = new JComponent[1];
+		show(Showing.LIST, () -> listView(opened), false);
+		SwingUtilities.invokeLater(() -> scrollTo(opened[0]));
+	}
+
+	private void scrollTo(@Nullable JComponent card)
+	{
+		JViewport viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+		if (card == null || !card.isShowing() || viewport == null)
+		{
+			return;
+		}
+		Rectangle area = SwingUtilities.convertRectangle(card.getParent(), card.getBounds(), this);
+		area.height = Math.min(area.height, viewport.getExtentSize().height);
+		scrollRectToVisible(area);
+	}
+
+	Set<String> foldedGroups()
+	{
+		return loadFolded.get();
+	}
+
+	void saveFoldedGroups(Set<String> folded)
+	{
+		saveFolded.accept(folded);
+		refreshList();
 	}
 
 	SavedRuns runs()
@@ -183,6 +244,8 @@ class RunsTab extends JPanel
 	void showList()
 	{
 		renamingId = null;
+		RunProgress progress = guide.progress();
+		listedWhileDoing = progress == null ? null : progress.getRunId();
 		show(Showing.LIST, this::listView);
 	}
 
@@ -310,6 +373,7 @@ class RunsTab extends JPanel
 
 	void showEditor(String runId, boolean renaming)
 	{
+		expandedId = runId;
 		RunProfile run = runs.find(runId);
 		if (run == null)
 		{
@@ -362,7 +426,8 @@ class RunsTab extends JPanel
 	void startRename(String runId)
 	{
 		renamingId = runId;
-		show(Showing.LIST, this::listView);
+		expandedId = runId;
+		show(Showing.LIST, this::listView, false);
 	}
 
 	private void show(Showing kind, Supplier<JComponent> makeView)
@@ -389,6 +454,11 @@ class RunsTab extends JPanel
 
 	private JComponent listView()
 	{
+		return listView(new JComponent[1]);
+	}
+
+	private JComponent listView(JComponent[] opened)
+	{
 		JPanel list = new JPanel();
 		list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
 		list.setOpaque(false);
@@ -411,46 +481,28 @@ class RunsTab extends JPanel
 		}
 		for (RunProfile run : all)
 		{
-			list.add(run.getId().equals(renamingId) ? renameRow(run) : runRow(run));
+			if (run.getId().equals(expandedId))
+			{
+				opened[0] = RunCard.open(this, run, run.getId().equals(renamingId));
+				list.add(opened[0]);
+			}
+			else
+			{
+				list.add(RunCard.closed(this, run));
+			}
 			list.add(Box.createVerticalStrut(Kit.GAP_SMALL));
 		}
 		return list;
 	}
 
-	private JComponent runRow(RunProfile run)
+	void duplicate(RunProfile run)
 	{
-		JButton rename = Kit.iconButton(KitIcons::pencil, "Rename");
-		rename.addActionListener(e -> startRename(run.getId()));
-
-		JButton duplicate = Kit.iconButton(KitIcons::copy, "Duplicate");
-		duplicate.addActionListener(e ->
-		{
-			runs.duplicate(run);
-			save();
-			showList();
-		});
-
-		JButton delete = Kit.removeButton();
-		delete.addActionListener(e -> confirmDelete(run));
-
-		boolean doing = guide.isDoing(run.getId());
-		ListRow row = Kit.row(null, run.getName(), doing ? "In progress" : "", rename, duplicate, delete);
-		row.setNameFont(Kit.BODY);
-		row.onClick(() ->
-		{
-			if (doing)
-			{
-				showRun();
-			}
-			else
-			{
-				showEditor(run.getId());
-			}
-		});
-		return row;
+		runs.duplicate(run);
+		save();
+		refreshList();
 	}
 
-	private JComponent renameRow(RunProfile run)
+	JComponent renameField(RunProfile run)
 	{
 		JComponent field = Kit.renameField(run.getName(), "Run name", name ->
 		{
@@ -462,7 +514,7 @@ class RunsTab extends JPanel
 		return field;
 	}
 
-	private void confirmDelete(RunProfile run)
+	void confirmDelete(RunProfile run)
 	{
 		int answer = JOptionPane.showConfirmDialog(this,
 			"Delete \"" + run.getName() + "\"? This can't be undone.",

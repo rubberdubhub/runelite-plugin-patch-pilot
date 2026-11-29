@@ -41,6 +41,7 @@ public class RunGuide
 	private final StatusSource statuses;
 	private final Consumer<RunProgress> saveProgress;
 	private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+	private final List<Runnable> stockListeners = new CopyOnWriteArrayList<>();
 
 	@Nullable
 	private volatile RunProgress progress;
@@ -49,6 +50,8 @@ public class RunGuide
 	@Nullable
 	private volatile Target target;
 	private volatile Map<Integer, Integer> held = Collections.emptyMap();
+	@Nullable
+	private volatile Map<Integer, Integer> stock;
 	private volatile boolean bankOpen;
 	private boolean bankVisited;
 
@@ -64,6 +67,11 @@ public class RunGuide
 	public void onChange(Runnable listener)
 	{
 		listeners.add(listener);
+	}
+
+	public void onStockChange(Runnable listener)
+	{
+		stockListeners.add(listener);
 	}
 
 	public void removeListener(Runnable listener)
@@ -195,6 +203,20 @@ public class RunGuide
 		checkLoadout();
 	}
 
+	public void setStock(@Nullable Map<Integer, Integer> nowOwned)
+	{
+		Map<Integer, Integer> owned = nowOwned == null ? null : Collections.unmodifiableMap(new HashMap<>(nowOwned));
+		if (Objects.equals(owned, stock))
+		{
+			return;
+		}
+		stock = owned;
+		for (Runnable listener : stockListeners)
+		{
+			listener.run();
+		}
+	}
+
 	private boolean atLoadoutStep()
 	{
 		RunProgress now = progress;
@@ -252,6 +274,12 @@ public class RunGuide
 	public Map<Integer, Integer> held()
 	{
 		return held;
+	}
+
+	@Nullable
+	public Map<Integer, Integer> stock()
+	{
+		return stock;
 	}
 
 	public Map<Integer, Integer> heldForLoadout()

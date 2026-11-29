@@ -18,6 +18,7 @@ import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
 import net.runelite.api.EnumID;
 import net.runelite.api.Item;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.events.GameTick;
@@ -80,6 +81,38 @@ public class ProgressWatcher
 			countPouch(held);
 		}
 		current.setHeld(held);
+		readStock(current);
+	}
+
+	private void readStock(RunGuide current)
+	{
+		ItemContainer bank = current.isBankOpen() ? client.getItemContainer(InventoryID.BANK) : null;
+		if (bank == null)
+		{
+			current.setStock(null);
+			return;
+		}
+		Map<Integer, Integer> owned = new HashMap<>();
+		countUnnoted(bank, owned);
+		countUnnoted(client.getItemContainer(InventoryID.INV), owned);
+		countUnnoted(client.getItemContainer(InventoryID.WORN), owned);
+		if (holds(owned, Tool.RUNE_POUCH))
+		{
+			countPouch(owned);
+		}
+		current.setStock(owned);
+	}
+
+	private void countUnnoted(@Nullable ItemContainer container, Map<Integer, Integer> owned)
+	{
+		Map<Integer, Integer> counts = new HashMap<>();
+		count(container, counts);
+		for (Map.Entry<Integer, Integer> entry : counts.entrySet())
+		{
+			ItemComposition item = client.getItemDefinition(entry.getKey());
+			int itemId = item.getNote() != -1 ? item.getLinkedNoteId() : entry.getKey();
+			owned.merge(itemId, entry.getValue(), Integer::sum);
+		}
 	}
 
 	@Subscribe
@@ -137,6 +170,14 @@ public class ProgressWatcher
 		{
 			readHeld();
 		}
+		else if (event.getContainerId() == InventoryID.BANK)
+		{
+			RunGuide current = guide;
+			if (current != null)
+			{
+				readStock(current);
+			}
+		}
 	}
 
 	@Subscribe
@@ -146,6 +187,7 @@ public class ProgressWatcher
 		if (current != null && event.getGroupId() == InterfaceID.BANKMAIN)
 		{
 			current.setBankOpen(true);
+			readStock(current);
 		}
 	}
 
@@ -156,6 +198,7 @@ public class ProgressWatcher
 		if (current != null && event.getGroupId() == InterfaceID.BANKMAIN)
 		{
 			current.setBankOpen(false);
+			readStock(current);
 		}
 	}
 

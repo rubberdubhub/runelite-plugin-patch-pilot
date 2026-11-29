@@ -339,7 +339,7 @@ public class RunGuide
 			return;
 		}
 		Leg leg = loadoutFor(step);
-		if (leg == null || LoadoutCheck.missing(leg.getLoadout(), heldForLoadout()).isEmpty())
+		if (leg == null || !bankOpen && LoadoutCheck.missing(leg.getLoadout(), heldForLoadout()).isEmpty())
 		{
 			next();
 		}

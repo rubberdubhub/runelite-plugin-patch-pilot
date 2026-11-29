@@ -183,7 +183,7 @@ public class BankFilter
 			return;
 		}
 		ItemContainer bank = client.getItemContainer(InventoryID.BANK);
-		List<Integer> layout = layout(leg, id -> bank != null && bank.count(id) > 0,
+		List<Integer> layout = layout(leg.getLoadout(), id -> bank != null && bank.count(id) > 0,
 			client.getRealSkillLevel(Skill.WOODCUTTING));
 		items = Collections.unmodifiableSet(new LinkedHashSet<>(layout));
 		int[] slots = new int[layout.size()];
@@ -294,10 +294,10 @@ public class BankFilter
 		icon = null;
 	}
 
-	static List<Integer> layout(Leg leg, IntPredicate inBank, int woodcutting)
+	static List<Integer> layout(List<LoadoutItem> loadout, IntPredicate inBank, int woodcutting)
 	{
 		Set<Integer> ids = new LinkedHashSet<>();
-		for (LoadoutItem item : leg.getLoadout())
+		for (LoadoutItem item : loadout)
 		{
 			ids.add(bankId(item, inBank, woodcutting));
 		}

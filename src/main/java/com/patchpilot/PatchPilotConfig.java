@@ -47,6 +47,39 @@ public interface PatchPilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "highlightBankItems",
+		name = "Highlight bank items",
+		description = "At a bank during a run, outline what's left to withdraw and what to deposit.",
+		position = 5
+	)
+	default boolean highlightBankItems()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "withdrawColour",
+		name = "Withdraw colour",
+		description = "The colour of the outline around items in the bank that are left to withdraw.",
+		position = 6
+	)
+	default Color withdrawColour()
+	{
+		return new Color(0x6EE16E);
+	}
+
+	@ConfigItem(
+		keyName = "depositColour",
+		name = "Deposit colour",
+		description = "The colour of the outline around items in your inventory to deposit.",
+		position = 7
+	)
+	default Color depositColour()
+	{
+		return new Color(0xE61E1E);
+	}
+
+	@ConfigItem(
 		keyName = "guideColour",
 		name = "Guide colour",
 		description = "The colour of the arrow on the mini map and the outline around your next patch.",

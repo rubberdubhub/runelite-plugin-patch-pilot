@@ -117,6 +117,29 @@ public class RunGuideTest
 	}
 
 	@Test
+	public void startWaitsForAnOpenBankToClose()
+	{
+		guide.start(herbs.getId());
+		guide.setBankOpen(true);
+		guide.setHeld(loadoutAt(RunProgress.START));
+		assertEquals("there may be things to deposit", RunProgress.START, guide.progress().getStop());
+
+		guide.setBankOpen(false);
+		assertEquals(0, guide.progress().getStop());
+	}
+
+	@Test
+	public void startingWithEveryPatchGrowingEndsTheRunWithTheBankOpenToo()
+	{
+		growing("herb_catherby", Plant.RANARR);
+		growing("herb_falador", Plant.RANARR);
+		guide.setBankOpen(true);
+
+		guide.start(herbs.getId());
+		assertNull(guide.progress());
+	}
+
+	@Test
 	public void whatsHeldOnlyRedrawsTheRunAtALoadoutStep()
 	{
 		guide.start(herbs.getId());

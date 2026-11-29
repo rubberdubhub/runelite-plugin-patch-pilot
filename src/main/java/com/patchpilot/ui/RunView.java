@@ -228,7 +228,7 @@ class RunView extends JPanel
 
 		if (missing.isEmpty())
 		{
-			if (step >= 0 && guide.isBankOpen())
+			if (guide.isBankOpen())
 			{
 				if (gearHeading)
 				{

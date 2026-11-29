@@ -2,6 +2,8 @@ package com.patchpilot;
 
 import com.google.inject.Provides;
 import com.patchpilot.guide.BankFilter;
+import com.patchpilot.guide.BankHelper;
+import com.patchpilot.guide.BankItemsOverlay;
 import com.patchpilot.guide.FactsWatcher;
 import com.patchpilot.guide.Gardeners;
 import com.patchpilot.guide.GuideOverlay;
@@ -102,6 +104,12 @@ public class PatchPilotPlugin extends Plugin
 	@Inject
 	private BankFilter bankFilter;
 
+	@Inject
+	private BankHelper bankHelper;
+
+	@Inject
+	private BankItemsOverlay bankItemsOverlay;
+
 	private RunGuide guide;
 	private volatile boolean progressUnsaved;
 	@Nullable
@@ -127,10 +135,13 @@ public class PatchPilotPlugin extends Plugin
 		clientThread.invoke(factsWatcher::readVarbits);
 		eventBus.register(bankFilter);
 		bankFilter.start(guide);
+		eventBus.register(bankHelper);
+		bankHelper.start(guide);
 		overlayManager.add(guideOverlay);
 		overlayManager.add(minimapArrowOverlay);
 		overlayManager.add(statusOverlay);
 		overlayManager.add(neededItemsOverlay);
+		overlayManager.add(bankItemsOverlay);
 
 		RunGuide panelGuide = guide;
 		SwingUtilities.invokeLater(() ->
@@ -155,6 +166,7 @@ public class PatchPilotPlugin extends Plugin
 		overlayManager.remove(minimapArrowOverlay);
 		overlayManager.remove(statusOverlay);
 		overlayManager.remove(neededItemsOverlay);
+		overlayManager.remove(bankItemsOverlay);
 		eventBus.unregister(guidance);
 		guidance.stop();
 		eventBus.unregister(progressWatcher);
@@ -162,6 +174,8 @@ public class PatchPilotPlugin extends Plugin
 		eventBus.unregister(factsWatcher);
 		eventBus.unregister(bankFilter);
 		bankFilter.stop();
+		eventBus.unregister(bankHelper);
+		bankHelper.stop();
 		eventBus.unregister(patchObjects);
 		patchObjects.clear();
 		eventBus.unregister(gardeners);

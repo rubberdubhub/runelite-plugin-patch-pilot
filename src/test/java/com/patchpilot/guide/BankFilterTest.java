@@ -23,7 +23,7 @@ public class BankFilterTest
 	public void theLoadoutInOrderAsTheBankHoldsIt()
 	{
 		Set<Integer> bank = new HashSet<>(Arrays.asList(ItemID.DRAGON_AXE, ItemID.JEWL_NECKLACE_OF_SKILLS_4));
-		List<Integer> layout = BankFilter.layout(trees(), bank::contains, 99);
+		List<Integer> layout = BankFilter.layout(trees().getLoadout(), bank::contains, 99);
 
 		assertEquals(Arrays.asList(ItemID.SPADE, ItemID.RAKE, ItemID.DRAGON_AXE, ItemID.PLANTPOT_MAGIC_TREE_SAPLING,
 			ItemID.PLANTPOT_CELASTRUS_TREE_SAPLING, ItemID.BUCKET_ULTRACOMPOST, ItemID.COCONUT, ItemID.CACTUS_POTATO,
@@ -35,7 +35,7 @@ public class BankFilterTest
 	{
 		Set<Integer> bank = new HashSet<>(Arrays.asList(ItemID.RUNE_AXE, ItemID.DRAGON_AXE, ItemID.BRONZE_AXE));
 
-		assertEquals(ItemID.DRAGON_AXE, (int) BankFilter.layout(trees(), bank::contains, 99).get(2));
+		assertEquals(ItemID.DRAGON_AXE, (int) BankFilter.layout(trees().getLoadout(), bank::contains, 99).get(2));
 	}
 
 	@Test
@@ -43,13 +43,13 @@ public class BankFilterTest
 	{
 		Set<Integer> bank = new HashSet<>(Arrays.asList(ItemID.RUNE_AXE, ItemID.DRAGON_AXE));
 
-		assertEquals(ItemID.RUNE_AXE, (int) BankFilter.layout(trees(), bank::contains, 60).get(2));
+		assertEquals(ItemID.RUNE_AXE, (int) BankFilter.layout(trees().getLoadout(), bank::contains, 60).get(2));
 	}
 
 	@Test
 	public void aRuneAxeWhereTheBankHasNoAxe()
 	{
-		assertEquals(ItemID.RUNE_AXE, (int) BankFilter.layout(trees(), id -> false, 99).get(2));
+		assertEquals(ItemID.RUNE_AXE, (int) BankFilter.layout(trees().getLoadout(), id -> false, 99).get(2));
 	}
 
 	@Test
@@ -65,7 +65,7 @@ public class BankFilterTest
 		Set<Integer> bank = new HashSet<>(Arrays.asList(ItemID.JEWL_NECKLACE_OF_SKILLS_1,
 			ItemID.JEWL_NECKLACE_OF_SKILLS_2, ItemID.JEWL_NECKLACE_OF_SKILLS_4, ItemID.JEWL_NECKLACE_OF_SKILLS_6));
 
-		List<Integer> layout = BankFilter.layout(leg, bank::contains, 99);
+		List<Integer> layout = BankFilter.layout(leg.getLoadout(), bank::contains, 99);
 
 		assertTrue(layout.contains(ItemID.JEWL_NECKLACE_OF_SKILLS_2));
 		assertFalse(layout.contains(ItemID.JEWL_NECKLACE_OF_SKILLS_1));
@@ -82,13 +82,13 @@ public class BankFilterTest
 
 		Set<Integer> bank = new HashSet<>(Arrays.asList(ItemID.ARDY_CAPE_EASY, ItemID.ARDY_CAPE_HARD,
 			ItemID.ARDY_CAPE_MEDIUM));
-		List<Integer> layout = BankFilter.layout(leg, bank::contains, 99);
+		List<Integer> layout = BankFilter.layout(leg.getLoadout(), bank::contains, 99);
 		assertTrue(layout.contains(ItemID.ARDY_CAPE_HARD));
 		assertFalse(layout.contains(ItemID.ARDY_CAPE_MEDIUM));
 
 		bank.add(ItemID.ARDY_CAPE_ELITE);
-		assertTrue(BankFilter.layout(leg, bank::contains, 99).contains(ItemID.ARDY_CAPE_ELITE));
-		assertTrue("none shows the first", BankFilter.layout(leg, id -> false, 99).contains(ItemID.ARDY_CAPE_EASY));
+		assertTrue(BankFilter.layout(leg.getLoadout(), bank::contains, 99).contains(ItemID.ARDY_CAPE_ELITE));
+		assertTrue("none shows the first", BankFilter.layout(leg.getLoadout(), id -> false, 99).contains(ItemID.ARDY_CAPE_EASY));
 	}
 
 	private static Leg trees()

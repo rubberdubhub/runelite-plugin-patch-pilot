@@ -153,7 +153,11 @@ public class BankFilter
 				return;
 			}
 			seenStep = step;
-			if (loadout() != null && config.filterBank())
+			if (step == null)
+			{
+				hide();
+			}
+			else if (loadout() != null && config.filterBank())
 			{
 				show();
 			}

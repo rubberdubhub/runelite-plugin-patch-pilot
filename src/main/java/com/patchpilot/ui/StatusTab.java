@@ -162,8 +162,8 @@ class StatusTab extends JPanel
 		middle.add(words, fill);
 		line.add(middle, BorderLayout.CENTER);
 
-		line.add(label(status.describe(now), StatusText.colour(status, status.getKind() == PatchStatus.Kind.GROWING
-			? Kit.TEXT : Kit.TEXT_DIM)), BorderLayout.EAST);
+		line.add(label(status.describe(patch.getType(), crops, now), StatusText.colour(status,
+			status.getKind() == PatchStatus.Kind.GROWING ? Kit.TEXT : Kit.TEXT_DIM)), BorderLayout.EAST);
 		line.setMaximumSize(new Dimension(Integer.MAX_VALUE, line.getPreferredSize().height));
 		return line;
 	}

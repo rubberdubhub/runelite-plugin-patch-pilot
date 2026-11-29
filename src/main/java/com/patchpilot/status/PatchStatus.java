@@ -1,5 +1,7 @@
 package com.patchpilot.status;
 
+import com.patchpilot.data.PatchType;
+import com.patchpilot.setup.CropSetup;
 import javax.annotation.Nullable;
 import lombok.Value;
 
@@ -35,7 +37,7 @@ public class PatchStatus
 		return UNKNOWN_STATUS;
 	}
 
-	public String describe(long now)
+	public String describe(PatchType type, CropSetup setup, long now)
 	{
 		switch (kind)
 		{
@@ -44,7 +46,7 @@ public class PatchStatus
 			case GROWING:
 				return timeLeft(readyAt - now);
 			case READY:
-				return "Ready";
+				return ready(type, setup);
 			case DISEASED:
 				return "Diseased";
 			case DEAD:
@@ -52,6 +54,15 @@ public class PatchStatus
 			default:
 				return "Not seen yet";
 		}
+	}
+
+	private String ready(PatchType type, CropSetup setup)
+	{
+		if (!type.isTree() || reading == null || reading.getState() != CropState.HARVESTABLE)
+		{
+			return "Ready";
+		}
+		return reading.getStage() > 0 && setup.harvests(type) ? "Harvest" : "Remove";
 	}
 
 	static String timeLeft(long seconds)

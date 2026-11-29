@@ -125,7 +125,17 @@ public class PanelPreview
 				case TREE:
 					return PatchStatus.of(PatchStatus.Kind.GROWING, Plant.MAGIC, now + 6 * 3600 + 20 * 60);
 				case FRUIT_TREE:
-					return PatchStatus.of(PatchStatus.Kind.READY, Plant.DRAGONFRUIT, 0);
+					switch (patch.getKey())
+					{
+						case "fruit_tree_brimhaven":
+							return new PatchStatus(PatchStatus.Kind.READY, Plant.DRAGONFRUIT, 0,
+								new PatchReading(Plant.DRAGONFRUIT, CropState.HARVESTABLE, 6));
+						case "fruit_tree_catherby":
+							return new PatchStatus(PatchStatus.Kind.READY, Plant.DRAGONFRUIT, 0,
+								new PatchReading(Plant.DRAGONFRUIT, CropState.HARVESTABLE, 0));
+						default:
+							return PatchStatus.of(PatchStatus.Kind.READY, Plant.DRAGONFRUIT, 0);
+					}
 				case HARDWOOD_TREE:
 					return PatchStatus.of(PatchStatus.Kind.GROWING, Plant.MAHOGANY, now + 2 * 86400 + 5 * 3600);
 				default:

@@ -8,6 +8,7 @@ import com.patchpilot.data.CropCatalog;
 import com.patchpilot.data.PatchCatalog;
 import com.patchpilot.data.PatchLocation;
 import com.patchpilot.data.PatchType;
+import com.patchpilot.setup.CropSetup;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.Test;
@@ -19,6 +20,7 @@ public class GrowthTest
 	private final Map<String, String> states = new HashMap<>();
 	private Integer offset;
 	private Integer precision;
+	private final CropSetup crops = new CropSetup();
 	private final Growth.Saved saved = new Growth.Saved()
 	{
 		@Override
@@ -88,7 +90,7 @@ public class GrowthTest
 		assertEquals(PatchStatus.Kind.GROWING, growing.getKind());
 		assertEquals(Plant.RANARR, growing.getPlant());
 		assertEquals(TICK + 4 * 1200, growing.getReadyAt());
-		assertEquals("1h 10m", growing.describe(TICK + 600));
+		assertEquals("1h 10m", growing.describe(PatchType.HERB, new CropSetup(), TICK + 600));
 
 		assertEquals(PatchStatus.Kind.READY, Growth.status(patch, saved, TICK + 4 * 1200).getKind());
 	}
@@ -131,6 +133,54 @@ public class GrowthTest
 
 		precision = 5;
 		assertEquals("not trusted yet", TICK + 4 * 1200, Growth.status(patch, saved, TICK).getReadyAt());
+	}
+
+	@Test
+	public void aGrownTreeSaysWhetherToCheckHarvestOrRemoveIt()
+	{
+		PatchLocation palm = PatchCatalog.find("fruit_tree_catherby");
+		assertEquals("Ready", described(palm, 226));
+		assertEquals("Harvest", described(palm, 212));
+		assertEquals("one coconut left", "Harvest", described(palm, 207));
+		assertEquals("Remove", described(palm, 206));
+		assertEquals("chopped to a stump", "Remove", described(palm, 225));
+
+		PatchLocation calquat = PatchCatalog.find("calquat_kastori");
+		assertEquals("Ready", described(calquat, 34));
+		assertEquals("Harvest", described(calquat, 18));
+		assertEquals("Remove", described(calquat, 12));
+
+		PatchLocation yew = PatchCatalog.find("tree_varrock");
+		assertEquals("Ready", described(yew, 45));
+		assertEquals("no fruit on a yew", "Remove", described(yew, 46));
+
+		PatchLocation celastrus = PatchCatalog.find("celastrus_farming_guild");
+		assertEquals("Ready", described(celastrus, 13));
+		assertEquals("all its bark", "Harvest", described(celastrus, 14));
+		assertEquals("Harvest", described(celastrus, 16));
+		assertEquals("Remove", described(celastrus, 17));
+		assertEquals("Remove", described(celastrus, 28));
+
+		assertEquals("only trees", "Ready", described(PatchCatalog.find("herb_catherby"), 36));
+	}
+
+	@Test
+	public void aTreeThatIsntHarvestedGoesFromItsCheckToBeingRemoved()
+	{
+		crops.choice(PatchType.FRUIT_TREE).setHarvest(false);
+		crops.choice(PatchType.CELASTRUS).setHarvest(false);
+		crops.choice(PatchType.CALQUAT).setHarvest(false);
+
+		assertEquals("Ready", described(PatchCatalog.find("fruit_tree_catherby"), 226));
+		assertEquals("Remove", described(PatchCatalog.find("fruit_tree_catherby"), 212));
+		assertEquals("Remove", described(PatchCatalog.find("celastrus_farming_guild"), 14));
+		assertEquals("a calquat's always harvested", "Harvest", described(PatchCatalog.find("calquat_kastori"), 18));
+	}
+
+	private String described(PatchLocation patch, int value)
+	{
+		states.put(Growth.key(patch), value + ":" + TICK);
+		return Growth.status(patch, saved, TICK).describe(patch.getType(), crops, TICK);
 	}
 
 	@Test

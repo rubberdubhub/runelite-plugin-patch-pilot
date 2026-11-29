@@ -150,7 +150,7 @@ class RunView extends JPanel
 		else if (patch != null)
 		{
 			name = patch.getName();
-			String statusText = StatusText.detail(status, StatusText.now());
+			String statusText = StatusText.detail(patch.getType(), status, tab.crops(), StatusText.now());
 			detail = statusText != null ? statusText : patch.getType().getDisplayName();
 			detailColour = StatusText.colour(status, Kit.TEXT_DIM);
 			picture = tab.patchPicture(patch.getType());

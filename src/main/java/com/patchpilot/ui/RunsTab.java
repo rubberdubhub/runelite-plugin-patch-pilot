@@ -284,7 +284,7 @@ class RunsTab extends JPanel
 			return stopRow(stop, buttons);
 		}
 		PatchStatus status = statuses.status(patch);
-		String detail = StatusText.detail(status, StatusText.now());
+		String detail = StatusText.detail(patch.getType(), status, crops(), StatusText.now());
 		if (detail == null)
 		{
 			return stopRow(stop, buttons);

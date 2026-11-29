@@ -8,6 +8,7 @@ import com.patchpilot.data.PatchLocation;
 import com.patchpilot.data.PatchType;
 import com.patchpilot.setup.CropSetup;
 import com.patchpilot.status.CropState;
+import com.patchpilot.status.Growth;
 import com.patchpilot.status.PatchReading;
 import com.patchpilot.status.Plant;
 import java.util.ArrayList;
@@ -158,6 +159,23 @@ public class StopTasksTest
 		setup.choice(PatchType.CELASTRUS).setProtect(false);
 		assertTrue("unprotected, it's composted against disease",
 			labels(StopTasks.lines(celastrus, setup, null, none())).contains("Compost the patch"));
+	}
+
+	@Test
+	public void aCheckedCelastrusStillHasItsBarkToHarvest()
+	{
+		PatchLocation celastrus = PatchCatalog.find("celastrus_farming_guild");
+		CropSetup setup = crops();
+		setup.choice(PatchType.CELASTRUS).setCrop("celastrus");
+		PatchReading checked = Growth.read(PatchType.CELASTRUS, "14:1");
+		PatchReading bare = Growth.read(PatchType.CELASTRUS, "17:1");
+
+		assertTrue(tasks(StopTasks.lines(celastrus, setup, checked, EnumSet.of(Task.CHECK))).contains(Task.HARVEST));
+		assertFalse(tasks(StopTasks.lines(celastrus, setup, bare, none())).contains(Task.HARVEST));
+		assertEquals("picked between two looks", EnumSet.of(Task.HARVEST),
+			StopTasks.doneBetween(PatchType.CELASTRUS, setup, checked, bare));
+		assertEquals(EnumSet.of(Task.HARVEST), StopTasks.doneBetween(PatchType.CELASTRUS, setup,
+			Growth.read(PatchType.CELASTRUS, "16:1"), bare));
 	}
 
 	@Test

@@ -393,7 +393,7 @@ final class GrowthTable
 		row(PatchType.CELASTRUS, 4, 7, Plant.WEEDS, CropState.GROWING, 0, 3);
 		row(PatchType.CELASTRUS, 8, 12, Plant.CELASTRUS, CropState.GROWING, 1, -8);
 		row(PatchType.CELASTRUS, 13, 13, Plant.CELASTRUS, CropState.GROWING, 0, 5);
-		row(PatchType.CELASTRUS, 14, 16, Plant.CELASTRUS, CropState.HARVESTABLE, 1, -14);
+		row(PatchType.CELASTRUS, 14, 16, Plant.CELASTRUS, CropState.HARVESTABLE, -1, 17);
 		row(PatchType.CELASTRUS, 17, 17, Plant.CELASTRUS, CropState.HARVESTABLE, 0, 0);
 		row(PatchType.CELASTRUS, 18, 22, Plant.CELASTRUS, CropState.DISEASED, 1, -17);
 		row(PatchType.CELASTRUS, 23, 27, Plant.CELASTRUS, CropState.DEAD, 1, -22);

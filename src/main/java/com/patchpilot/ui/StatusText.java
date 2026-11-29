@@ -3,6 +3,7 @@ package com.patchpilot.ui;
 import com.patchpilot.data.Crop;
 import com.patchpilot.data.CropCatalog;
 import com.patchpilot.data.PatchType;
+import com.patchpilot.setup.CropSetup;
 import com.patchpilot.status.PatchStatus;
 import com.patchpilot.status.Plant;
 import java.awt.Color;
@@ -22,7 +23,7 @@ final class StatusText
 	}
 
 	@Nullable
-	static String detail(PatchStatus status, long now)
+	static String detail(PatchType type, PatchStatus status, CropSetup setup, long now)
 	{
 		Plant plant = status.getPlant();
 		switch (status.getKind())
@@ -30,9 +31,9 @@ final class StatusText
 			case UNKNOWN:
 				return null;
 			case GROWING:
-				return plant.getDisplayName() + ", ready in " + status.describe(now);
+				return plant.getDisplayName() + ", ready in " + status.describe(type, setup, now);
 			default:
-				String state = status.describe(now);
+				String state = status.describe(type, setup, now);
 				return plant == null ? state : plant.getDisplayName() + ", " + state.toLowerCase(Locale.ROOT);
 		}
 	}
